@@ -26,7 +26,8 @@ export function Settings() {
   const keyCopy = useCopied();
   const rotatedCopy = useCopied();
   // SC-10: Settings status on open and every 10 s. US-008-AC7: Rotate needs a reachable relay.
-  const status = usePoller((signal) => api.status(signal), STATUS_INTERVAL_MS);
+  // Paused while a rotation is in flight, so no request carries the old key across the swap.
+  const status = usePoller((signal) => api.status(signal), STATUS_INTERVAL_MS, !rotating);
   const reachable = status.ok === true;
 
   if (!key) return null;

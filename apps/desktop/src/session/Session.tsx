@@ -1,14 +1,14 @@
 // Session: the key in memory, the current route, and the one global 401 handler (US-009).
 import { redactKeys } from '@askfeedback/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createApi, type Api } from '../api/client.ts';
+import { createApi, type Api, type ApiError } from '../api/client.ts';
 import { stopAllPollers } from '../api/poller.ts';
 import { COPY } from '../copy.ts';
-import { keyDelete, keyGet, keySet } from '../native/credentials.ts';
+import { keyDelete, keyGet, keyPendingGet, keySet } from '../native/credentials.ts';
 import { closeQrWindows } from '../native/windows.ts';
 import type { Route } from '../router.ts';
 import { homeCache } from './homeCache.ts';
-import { settlePendingAtLaunch } from './rotate.ts';
+import { settlePending, settlePendingAtLaunch } from './rotate.ts';
 
 export const RELAY_URL: string = import.meta.env.VITE_RELAY_URL || 'http://localhost:8787';
 
@@ -67,18 +67,59 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [useKey],
   );
 
-  // US-009-AC1: one handler for every 401 on a stored-key call. Idempotent while it runs.
-  const onUnauthorized = useCallback(() => {
-    if (handling401.current || keyRef.current === null) return;
-    handling401.current = true;
-    stopAllPollers();
-    toConnect({ message: COPY.keyRotatedElsewhere });
-    void Promise.allSettled([keyDelete(), closeQrWindows()]).finally(() => {
-      handling401.current = false;
-    });
-  }, [toConnect]);
+  const apiRef = useRef<Api | null>(null);
+
+  // US-009-AC1: one handler for every 401 KEY_INVALID on a stored-key call. Idempotent while it runs.
+  // It ignores a 401 for a key that is no longer current (a rotation committed meanwhile), and with a
+  // pending rotation key it verifies that key first (US-008-AC5) instead of disconnecting.
+  const onUnauthorized = useCallback(
+    (err: ApiError, sentKey: string) => {
+      if (err.code !== 'KEY_INVALID') return;
+      if (handling401.current || keyRef.current === null || sentKey !== keyRef.current) return;
+      handling401.current = true;
+      void (async () => {
+        try {
+          let pending: string | null = null;
+          try {
+            pending = await keyPendingGet();
+          } catch {
+            pending = null;
+          }
+          let unsettled = false;
+          if (pending && pending !== sentKey && apiRef.current) {
+            const r = await settlePending(apiRef.current, pending);
+            if (r === 'committed') {
+              if (keyRef.current === sentKey) useKey(pending);
+              return;
+            }
+            unsettled = r === 'unsettled';
+          }
+          if (keyRef.current !== sentKey) return;
+          // The store may already hold a newer key (rotation committed, memory not yet updated).
+          let stored: string | null = null;
+          try {
+            stored = await keyGet();
+          } catch {
+            stored = null;
+          }
+          if (stored && stored !== sentKey) {
+            useKey(stored);
+            return;
+          }
+          stopAllPollers();
+          toConnect({ message: COPY.keyRotatedElsewhere });
+          // With a rotation whose result is still unknown, keep both entries for the next launch to settle.
+          await Promise.allSettled(unsettled ? [closeQrWindows()] : [keyDelete(), closeQrWindows()]);
+        } finally {
+          handling401.current = false;
+        }
+      })();
+    },
+    [toConnect, useKey],
+  );
 
   const api = useMemo(() => createApi({ baseUrl: RELAY_URL, getKey: () => keyRef.current, onUnauthorized }), [onUnauthorized]);
+  apiRef.current = api;
 
   // US-087-AC3: Home when a key is stored, Connect otherwise. US-004-AC4: a store error shows Connect.
   useEffect(() => {

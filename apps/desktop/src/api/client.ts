@@ -49,8 +49,11 @@ export interface ApiOptions {
   baseUrl: string;
   /** The key in memory, or null when disconnected. */
   getKey: () => string | null;
-  /** US-009: called once per 401 on a stored-key call, before the error is thrown. */
-  onUnauthorized: (err: ApiError) => void;
+  /**
+   * US-009: called once per 401 on a stored-key call, before the error is thrown, with the key the
+   * request carried (the handler ignores a 401 for a key that is no longer current).
+   */
+  onUnauthorized: (err: ApiError, sentKey: string) => void;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
 }
@@ -116,10 +119,12 @@ export function createApi(opts: ApiOptions): Api {
       payload = JSON.stringify(body);
       headers['Content-Type'] = 'application/json';
     }
+    let sentKey = '';
     if (auth === 'stored') {
       const key = opts.getKey();
       // Nothing in memory: the same answer the relay would give, without sending the request.
       if (!key) throw new ApiError(401, 'KEY_INVALID', 'No workspace key on this computer.');
+      sentKey = key;
       headers.Authorization = `Bearer ${key}`;
     } else if (auth !== 'none') {
       headers.Authorization = `Bearer ${auth.key}`;
@@ -144,7 +149,7 @@ export function createApi(opts: ApiOptions): Api {
     }
     if (!res.ok) {
       const err = await readError(res);
-      if (res.status === 401 && auth === 'stored') opts.onUnauthorized(err);
+      if (res.status === 401 && auth === 'stored') opts.onUnauthorized(err, sentKey);
       throw err;
     }
     const text = res.status === 204 ? '' : await res.text();
