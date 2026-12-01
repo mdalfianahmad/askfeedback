@@ -6,6 +6,7 @@ mod exit;
 mod geometry;
 mod strategy;
 mod target;
+mod watcher;
 
 pub use exit::{exit_rect, leave_fullscreen};
 pub use geometry::{Monitor, Rect};
@@ -15,6 +16,7 @@ pub use strategy::{
     SETTLE_WAIT_MS,
 };
 pub use target::{choose_target, find_monitor};
+pub use watcher::{WatchAction, Watcher, WATCH_POLL_MS};
 
 /// Crate version, so the desktop crate can prove it links this library.
 pub fn version() -> &'static str {
