@@ -89,6 +89,18 @@ jobs:
       - run: npx playwright install --with-deps webkit chromium
       - run: npm run test:e2e:audience
       - run: npm run test:e2e:desktop
+      # Evidence for a red run: wrangler's debug log (the full error behind a bare "[WebServer] ✘ [ERROR]")
+      # and Playwright's per-test error context.
+      - name: Upload wrangler logs and Playwright results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-evidence
+          path: |
+            ~/.config/.wrangler/logs
+            test-results
+          if-no-files-found: ignore
+          retention-days: 14
 
   rust:
     name: Rust logic tests
