@@ -54,6 +54,7 @@ describe('US-091 schema', () => {
   beforeAll(async () => {
     await item('it_schema0000000000001', 'AAAAAA');
     await item('it_schema0000000000002', 'BBBBBB');
+    await item('it_schema0000000000005', 'DDDDDD', 'event');
   });
 
   it('US-091-AC1: every SC-15 table exists with exactly the SC-15 columns', async () => {
@@ -74,7 +75,7 @@ describe('US-091 schema', () => {
   it('US-091-AC1: items.code is UNIQUE and items.kind is class or event', async () => {
     await expect(item('it_schema0000000000003', 'AAAAAA')).rejects.toThrow(/UNIQUE constraint failed: items\.code/);
     await expect(item('it_schema0000000000004', 'CCCCCC', 'meeting')).rejects.toThrow(/CHECK/);
-    await item('it_schema0000000000005', 'DDDDDD', 'event');
+    await item('it_schema0000000000006', 'EEEEEE', 'event');
   });
 
   it('US-091-AC1: enumerated columns reject values outside SC-15', async () => {
