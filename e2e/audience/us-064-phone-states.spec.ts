@@ -116,6 +116,7 @@ test.describe('US-064 phone pages on real phones and sizes', () => {
   }
 
   test('US-064-AC3: every request on every state goes to the relay host, and the fonts are self-hosted files', async ({ page }) => {
+    test.setTimeout(120_000); // loads all 15 states in one test
     const hosts = new Set<string>();
     const urls: string[] = [];
     page.context().on('request', (r) => {
@@ -138,6 +139,7 @@ test.describe('US-064 phone pages on real phones and sizes', () => {
   });
 
   test('US-064-AC7: <html lang="en"> and the title names the class or the event', async ({ page }) => {
+    test.setTimeout(120_000); // loads all 15 states in one test
     let current = page;
     for (const state of STATES) {
       current = await reset(current);
