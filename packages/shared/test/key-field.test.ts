@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyFieldInput, maskKey } from '../src/index.ts';
+import { keyFieldInput, maskKey, redactKeys } from '../src/index.ts';
 
 // The Connect key field (US-003) and the Settings mask (US-007) are key rules, so they live here.
 describe('keyFieldInput: the key field while typing', () => {
@@ -61,5 +61,18 @@ describe('maskKey', () => {
 
   it('US-007-AC2: an invalid key throws instead of masking garbage', () => {
     expect(() => maskKey('K7QM')).toThrow(RangeError);
+  });
+});
+
+describe('redactKeys', () => {
+  it('US-004-AC4: technical lines never show a key, in any form', () => {
+    for (const k of ['K7QM-4TX9-WR2D-8HNB', 'K7QM4TX9WR2D8HNB', 'k7qm4tx9wr2d8hnb', 'K7QM 4TX9 WR2D 8HNB']) {
+      expect(redactKeys(`bad item ${k} here`)).toBe('bad item [key] here');
+    }
+  });
+
+  it('US-004-AC4: ordinary text, codes and 15-character runs are kept', () => {
+    const line = 'User interaction is not allowed. code MN4K7Q K7QM4TX9WR2D8HN';
+    expect(redactKeys(line)).toBe(line);
   });
 });

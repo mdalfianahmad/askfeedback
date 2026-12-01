@@ -96,3 +96,8 @@ export function maskKey(input: string): string {
   const shown = formatKey(input);
   return `••••-••••-••••-${shown.slice(-4)}`;
 }
+
+/** US-004: any key-shaped run (plain, dashed or spaced, any case) becomes `[key]` in text shown or logged. */
+export function redactKeys(text: string): string {
+  return text;
+}
