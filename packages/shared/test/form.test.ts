@@ -37,3 +37,11 @@ describe('SC-8 headers', () => {
     expect(sheetHeader('event', eventQuestions)).toEqual(['Date', 'Time', 'Event name', ...eventQuestions.map((x) => x.text)]);
   });
 });
+
+describe('hasDuplicateOptions (SC-6 option rule, one place)', () => {
+  it('US-043-AC4: options equal after trimming and ignoring case are duplicates; empty options are not', async () => {
+    const shared = (await import('../src/index.ts')) as unknown as { hasDuplicateOptions?: (o: string[]) => boolean };
+    const f = shared.hasDuplicateOptions;
+    expect([f?.(['A', ' a ']), f?.(['A', 'B']), f?.(['', '  ']), f?.(['x', '', 'X'])]).toEqual([true, false, false, true]);
+  });
+});
