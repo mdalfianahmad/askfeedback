@@ -32,7 +32,10 @@ describe('rotation vs the global 401 handler', () => {
       fetch: (r) => {
         if (r.path === '/api/status') {
           statusN += 1;
-          return statusN === 1 ? STATUS_OK : new Promise<FetchReply>((res) => (release = res));
+          // Only the second poll (sent with the old key) is held back. The poller restarts after the
+          // rotation and sends a third poll; it must not take over `release`, or the 401 below would
+          // answer a request that carries the NEW key (a legitimate disconnect).
+          return statusN === 2 ? new Promise<FetchReply>((res) => (release = res)) : STATUS_OK;
         }
         if (r.path === '/api/workspace/rotate') return { status: 200, body: { ok: true } };
         return STATUS_OK;
