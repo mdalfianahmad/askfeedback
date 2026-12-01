@@ -125,8 +125,9 @@ describe('Settings › Rotate key', () => {
     const verify = h.requests().find((r) => r.path === '/api/workspace/verify')!;
     expect(verify.auth).toBe(`Bearer ${newKey}`);
     expect(h.store.has('workspace-key-pending')).toBe(false);
-    // later calls use the new key
-    await waitFor(() => expect(h.requests().at(-1)!.auth).toBe(`Bearer ${newKey}`), { timeout: 3000 }).catch(() => undefined);
+    // the committed key is the one shown once
+    expect(screen.getByTestId('rotated-key').textContent).toBe(newKey.match(/.{4}/g)!.join('-'));
+    expect(h.ipc('key_set').map((e) => e.kind === 'ipc' && e.args)).toEqual([{ key: newKey }]);
   });
 
   it('US-008-AC5: no response → verify 401 means it did not happen: delete pending, keep the old key, say so', async () => {

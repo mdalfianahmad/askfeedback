@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { activePollerCount, createPoller } from './api/poller.ts';
 import { homeCache } from './session/homeCache.ts';
 import { FIXTURE_KEY, STATUS_OK, errorBody, renderApp, setupHarness, teardownHarness } from './test/harness.tsx';
@@ -73,6 +73,7 @@ describe('US-009 global 401', () => {
   });
 
   it('US-009-AC2: a 401 during an action leads to the same screen with no retry loop', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let statusCalls = 0;
     const h = setupHarness({
       stored: FIXTURE_KEY,
@@ -90,9 +91,10 @@ describe('US-009 global 401', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rotate key' }));
     await screen.findByRole('heading', { name: 'Connect this computer' });
     expect(screen.getByRole('alert').textContent).toContain(ROTATED);
+    // well past the SC-10 backoff window (2+4+8+15+15 s): nothing is retried
     const before = h.requests().length;
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 50));
+      await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(h.requests().length).toBe(before);
     expect(h.requests().filter((r) => r.path === '/api/workspace/rotate')).toHaveLength(1);
