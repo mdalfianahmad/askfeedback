@@ -238,6 +238,18 @@ describe('US-048 respondent count', () => {
   });
 });
 
+describe('US-048 respondent count: a bigger count in a different sitting is not a rise', () => {
+  it('US-048-AC5: a poll that finds a new sitting already holding more responses than the old one shows no badge', async () => {
+    const { ev } = await openLive(liveOpen({ count: 2 }));
+    expect(count()).toBe('2');
+    ev.sitting = ev.nextSitting;
+    ev.count = 5;
+    await advance(POLL);
+    expect(count()).toBe('5');
+    expect(screen.queryByTestId('count-badge')).toBeNull();
+  });
+});
+
 describe('US-049 latest response time, answers hidden', () => {
   it('US-049-AC1: "Latest response at 7:48 pm" shows lastAt and follows it', async () => {
     const { ev } = await openLive();
