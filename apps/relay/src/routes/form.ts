@@ -22,7 +22,8 @@ const loadEvent = (db: D1Database, id: string) =>
 /**
  * The whole form is replaced in one batch. Its first statement claims a per-request token in `kv`
  * only while the version matches and no sitting is open; every later statement runs only under
- * that token, so a concurrent Start or save makes the whole batch a no-op.
+ * that token, so a concurrent Start or save makes the whole batch a no-op. The last statement
+ * deletes the claim, so no kv row outlives the request.
  */
 async function putForm(c: Context<AppEnv>): Promise<Response> {
   const body = await readBody(c, 'PUT /api/items/:id/form');
@@ -68,6 +69,8 @@ async function putForm(c: Context<AppEnv>): Promise<Response> {
         )
         .bind(ids[position]!, id, position, q.text, q.type, q.required ? 1 : 0, JSON.stringify(q.options), key, token),
     ),
+    // Release the claim in the same batch, so no row is left per event.
+    db.prepare('DELETE FROM kv WHERE key = ? AND value = ?').bind(key, token),
   ]);
   if (results[1]!.meta.changes === 1) return c.json({ version: version + 1 });
 
