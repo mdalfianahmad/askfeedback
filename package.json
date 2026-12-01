@@ -14,20 +14,20 @@
   "scripts": {
     "test:shared": "vitest run --config packages/shared/vitest.config.ts --reporter=dot",
     "test:config": "vitest run --config tests/config/vitest.config.ts --reporter=dot",
-    "test:desktop": "npm run test --workspace apps/desktop",
-    "test:relay": "npm run test --workspace apps/relay",
+    "test:desktop": "npm run test --workspace @askfeedback/desktop",
+    "test:relay": "npm run test --workspace @askfeedback/relay",
     "test:rust": "cargo test --workspace --quiet",
     "test:e2e:audience": "npm run build:audience && playwright test --config e2e/audience/playwright.config.ts --reporter=dot",
     "test:e2e:desktop": "npm run build:desktop && playwright test --config e2e/desktop/playwright.config.ts --reporter=dot",
     "test:all": "npm run test:shared && npm run test:config && npm run test:desktop && npm run test:relay && npm run test:rust && npm run test:e2e:audience && npm run test:e2e:desktop",
-    "build:audience": "npm run build --workspace apps/relay/audience",
-    "build:desktop": "npm run build --workspace apps/desktop",
+    "build:audience": "npm run build --workspace @askfeedback/audience",
+    "build:desktop": "npm run build --workspace @askfeedback/desktop",
     "build": "npm run lint && npm run build:audience && npm run build:desktop && npm run scan:api",
     "scan:api": "node scripts/api_scan.mjs",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck --workspaces --if-present",
     "coverage": "python3 scripts/coverage_check.py PRD.md",
-    "dev:relay": "npm run dev --workspace apps/relay"
+    "dev:relay": "node apps/relay/scripts/dev.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

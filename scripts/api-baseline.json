@@ -1,0 +1,13 @@
+{
+  "$comment": "Target-environment contract (TESTING.md section 5). APIs the oldest target lacks; scripts/api_scan.mjs fails the build output on any of them.",
+  "audience": {
+    "browserslist": "ios_saf >= 15.0, and_chr >= 109, chrome >= 109",
+    "dist": "apps/relay/dist/public",
+    "banned": [
+      { "api": "crypto.randomUUID", "kind": "member", "name": "randomUUID", "since": "Safari 15.4" },
+      { "api": "structuredClone", "kind": "global", "name": "structuredClone", "since": "Safari 15.4" },
+      { "api": "Array.prototype.at", "kind": "call", "name": "at", "since": "Safari 15.4" },
+      { "api": "Object.hasOwn", "kind": "member", "name": "hasOwn", "since": "Safari 15.4" }
+    ]
+  }
+}
