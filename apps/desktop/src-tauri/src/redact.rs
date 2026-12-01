@@ -87,6 +87,16 @@ mod tests {
 
     /// @covers US-004-AC3
     #[test]
+    fn us_004_ac3_key_glued_to_adjacent_letters_is_redacted() {
+        assert_eq!(redact("UK7QM4TX9WR2D8HNB"), "U[key]");
+        assert_eq!(redact("keyK7QM-4TX9-WR2D-8HNB"), "[key]");
+        assert_eq!(redact("keyK7QM 4TX9 WR2D 8HNB"), "[key]");
+        assert_eq!(redact("xK7QM4TX9WR2D8HNBx done"), "[key] done");
+        assert_eq!(redact("error=K7QM4TX9WR2D8HNB;"), "error=[key];");
+    }
+
+    /// @covers US-004-AC3
+    #[test]
     fn us_004_ac3_two_keys_in_one_line() {
         assert_eq!(redact("old=K7QM4TX9WR2D8HNB new=2D8H-NBK7-QM4T-X9WR"), "old=[key] new=[key]");
     }

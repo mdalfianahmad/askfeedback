@@ -75,6 +75,14 @@ describe('redactKeys', () => {
     expect(redactKeys('bad item K7QM 4TX9 WR2D 8HNB here')).toBe('bad [key]');
   });
 
+  it('US-004-AC4: a key glued to adjacent letters is still redacted', () => {
+    expect(redactKeys('UK7QM4TX9WR2D8HNB')).toBe('U[key]');
+    expect(redactKeys('keyK7QM-4TX9-WR2D-8HNB')).toBe('[key]');
+    expect(redactKeys('keyK7QM 4TX9 WR2D 8HNB')).toBe('[key]');
+    expect(redactKeys('xK7QM4TX9WR2D8HNBx done')).toBe('[key] done');
+    expect(redactKeys('error=K7QM4TX9WR2D8HNB;')).toBe('error=[key];');
+  });
+
   it('US-004-AC4: ordinary text, codes and 15-character runs are kept', () => {
     const line = 'User interaction is not allowed. code MN4K7Q K7QM4TX9WR2D8HN';
     expect(redactKeys(line)).toBe(line);
