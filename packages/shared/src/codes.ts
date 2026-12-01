@@ -76,11 +76,23 @@ export interface KeyFieldValue {
 
 /** US-003: the key field's value after any edit (typing or pasting). */
 export function keyFieldInput(raw: string): KeyFieldValue {
-  void raw;
-  return { display: '', normalised: '', rejected: false, complete: false };
+  let normalised = '';
+  let rejected = false;
+  for (const ch of raw.toUpperCase()) {
+    if (ch === ' ' || ch === '-') continue;
+    const c = KEY_MAP[ch] ?? ch;
+    if (!ALPHABET_SET.has(c)) {
+      rejected = true;
+      continue;
+    }
+    if (normalised.length < KEY_LENGTH) normalised += c;
+  }
+  const display = (normalised.match(/.{1,4}/g) ?? []).join('-');
+  return { display, normalised, rejected, complete: normalised.length === KEY_LENGTH };
 }
 
 /** US-007-AC2: `••••-••••-••••-8HNB`. Throws on an invalid key. */
 export function maskKey(input: string): string {
-  return input;
+  const shown = formatKey(input);
+  return `••••-••••-••••-${shown.slice(-4)}`;
 }
