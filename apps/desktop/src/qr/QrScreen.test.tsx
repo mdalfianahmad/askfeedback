@@ -126,3 +126,28 @@ describe('QR window content: windowed and fullscreen', () => {
     expect(commands()).toEqual(['qr_fullscreen', 'qr_exit_fullscreen', 'qr_fullscreen', 'qr_exit_fullscreen']);
   });
 });
+
+describe('S1 review: Fullscreen double click', () => {
+  it('US-035-AC1: the Fullscreen button is disabled while the request runs, so a second click sends nothing', async () => {
+    let release!: (r: FullscreenResult) => void;
+    mockIPC(
+      (cmd, args) => {
+        calls.push([cmd, args]);
+        if (cmd === 'qr_fullscreen') return new Promise<FullscreenResult>((res) => (release = res));
+        return null;
+      },
+      { shouldMockEvents: true },
+    );
+    render(<QrScreen kind="class" name={classQr.name} url={classQr.url} />);
+    const btn = screen.getByRole('button', { name: /Fullscreen/ }) as HTMLButtonElement;
+    fireEvent.click(btn);
+    await act(async () => {});
+    expect(btn.disabled).toBe(true);
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(calls.filter(([c]) => c === 'qr_fullscreen')).toHaveLength(1);
+    await act(async () => release({ ok: false, monitorName: 'Projector', strategy: null, tried: ['a'] }));
+    // Failed: the button is back, so the host can try again.
+    expect((screen.getByRole('button', { name: 'Fullscreen' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});

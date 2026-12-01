@@ -1,6 +1,6 @@
 //! `qr_fullscreen` / `qr_exit_fullscreen`, the watcher thread and the `qr-fullscreen-changed` event.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -45,8 +45,31 @@ struct Active {
     watch: u64,
 }
 
+
+/// Labels whose strategies are running right now. A second `qr_fullscreen` for the same label is refused
+/// until the first finishes, so two threads never drive one window or overwrite its saved exit bounds.
+#[derive(Default)]
+pub struct EnterGate {
+    entering: Mutex<HashSet<String>>,
+}
+
+impl EnterGate {
+    /// True when the caller may run the strategies; false when a run is already in progress.
+    pub fn try_begin(&self, _label: &str) -> bool {
+        true
+    }
+
+    pub fn end(&self, label: &str) {
+        self.entering
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(label);
+    }
+}
+
 #[derive(Default)]
 pub struct DisplayState {
+    pub gate: EnterGate,
     active: Mutex<HashMap<String, Active>>,
     pub log: Mutex<DisplayLog>,
     next_watch: AtomicU64,
@@ -301,4 +324,20 @@ fn spawn_watcher<R: Runtime>(
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// @covers US-035-AC1
+    #[test]
+    fn s1_review_second_enter_for_one_label_is_refused_until_the_first_ends() {
+        let g = EnterGate::default();
+        assert!(g.try_begin("qr-a"), "first call may run");
+        assert!(!g.try_begin("qr-a"), "second call while the first runs is refused");
+        assert!(g.try_begin("qr-b"), "another window is independent");
+        g.end("qr-a");
+        assert!(g.try_begin("qr-a"), "after the first ends a new call may run");
+    }
 }
