@@ -50,6 +50,14 @@ export const test = base.extend<Fixtures>({
           key_pending_delete: () => void creds.delete('workspace-key-pending'),
           'plugin:clipboard-manager|write_text': () => null,
           qr_close_all: () => null,
+          // S8: host screens call these; the e2e suite has no real window or power assertion.
+          qr_open: () => 'qr-e2e',
+          qr_update: () => null,
+          qr_close: () => null,
+          keepawake_set: () => null,
+          open_session_set: () => null,
+          app_quit: () => null,
+          'plugin:opener|open_url': () => null,
         };
         let cb = 0;
         Object.defineProperty(window, '__TAURI_INTERNALS__', {
