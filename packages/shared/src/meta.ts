@@ -47,3 +47,13 @@ export function countLabel(kind: ItemKind, n: number): string {
 export function savedAnswers(n: number): string {
   return n === 1 ? '1 answer is' : `${n} answers are`;
 }
+
+/** US-052-AC2: shown after a paste is cut to the limit. */
+export function trimmedNotice(max: number): string {
+  return `Trimmed to ${max} characters.`;
+}
+
+/** US-057-AC1: by the Submit button when required questions are unanswered. */
+export function requiredNotice(missing: number): string {
+  return missing === 1 ? 'Answer the required question above.' : 'Answer the required questions above.';
+}
