@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { configProblems } from './config.ts';
+import { scheduled } from './cron.ts';
 import { cors } from './cors.ts';
 import type { AppEnv } from './env.ts';
 import { MESSAGES, fail } from './errors.ts';
@@ -43,4 +44,5 @@ app.onError((err, c) => {
   return fail(c, 500, 'INTERNAL', MESSAGES.INTERNAL);
 });
 
-export default app;
+// The Worker module: Hono serves fetch; scheduled() is the every-minute cron.
+export default Object.assign(app, { scheduled });

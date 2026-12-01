@@ -67,10 +67,18 @@ describe('US-024 sessions stop themselves after 12 hours', () => {
 
   it('US-024-AC2: the cron run at 2026-12-01T23:29:00Z leaves it open', async () => {
     const id = await startEconomics();
-    const before = await snapshot(db, 'SELECT * FROM sittings ORDER BY id');
+    const before = await sittingOf(id);
     await runCron('2026-12-01T23:29:00Z');
-    expect(await sittingOf(id)).toMatchObject({ stopped_at: null, stop_reason: null });
-    expect(await snapshot(db, 'SELECT * FROM sittings ORDER BY id')).toEqual(before);
+    expect(await sittingOf(id)).toEqual(before);
+    expect(before).toMatchObject({ stopped_at: null, stop_reason: null });
+  });
+
+  it('US-024-AC1: boundary: open at 11:59:59.999 after the start, stopped at exactly 12 hours', async () => {
+    const id = await startEconomics();
+    await runCron(new Date(TEST_NOW + 12 * HOUR - 1).toISOString());
+    expect((await sittingOf(id))!.stopped_at).toBeNull();
+    await runCron(new Date(TEST_NOW + 12 * HOUR).toISOString());
+    expect(await sittingOf(id)).toMatchObject({ stopped_at: TEST_NOW + 12 * HOUR, stop_reason: 'auto' });
   });
 
   it('US-024-AC3: submissions after auto-stop return 409 SESSION_CLOSED', async () => {
@@ -84,9 +92,13 @@ describe('US-024 sessions stop themselves after 12 hours', () => {
   it('the cron leaves sittings already stopped by a host alone and writes nothing to the sheets', async () => {
     await host(KEY_NORMALISED, { clock: fixedClock(TEST_NOW - 20 * HOUR) }).post(`/api/items/${ECONOMICS.id}/session/start`);
     await host(KEY_NORMALISED, { clock: fixedClock(TEST_NOW - 19 * HOUR) }).post(`/api/items/${ECONOMICS.id}/session/stop`);
-    const before = await snapshot(db, 'SELECT * FROM sittings WHERE stopped_at IS NOT NULL ORDER BY id');
+    const hostStopped = "SELECT * FROM sittings WHERE stop_reason = 'host' ORDER BY id";
+    const before = await snapshot(db, hostStopped);
     await runCron('2026-12-01T23:30:30Z');
-    expect(await snapshot(db, 'SELECT * FROM sittings WHERE stopped_at IS NOT NULL ORDER BY id')).toEqual(before);
+    expect(await snapshot(db, hostStopped)).toEqual(before);
+    // The seeded sittings left open since November are past 12 hours and are stopped too.
+    const open = await db.prepare('SELECT COUNT(*) AS n FROM sittings WHERE stopped_at IS NULL').first<{ n: number }>();
+    expect(open!.n).toBe(0);
     expect(await snapshot(db, 'SELECT * FROM fake_sheets')).toEqual([]);
   });
 });
