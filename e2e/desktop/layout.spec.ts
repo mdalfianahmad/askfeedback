@@ -41,6 +41,20 @@ test('US-086-AC2: at 1024×640 every control on Home and Settings is reachable b
   await assertReachable(page, 'Settings rotate dialog');
 });
 
+test('US-086-AC2: at 1024×640 the Create dialog and an item screen with its More menu are reachable without sideways scroll', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('item-card').first()).toBeVisible();
+  await page.getByRole('button', { name: 'New' }).click();
+  await assertReachable(page, 'Create dialog');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByTestId('item-card').filter({ hasText: 'Business Law, Thursday' }).getByRole('button', { name: /^Open/ }).click();
+  await expect(page.getByRole('heading', { name: 'Business Law, Thursday' })).toBeVisible();
+  await assertReachable(page, 'Item screen');
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('menuitem', { name: /^Rename/ })).toBeVisible();
+  await assertReachable(page, 'Item screen More menu');
+});
+
 test('US-086-AC3: no text starting "Preview:" on Home or Settings', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Your classes and/ })).toBeVisible();
@@ -48,6 +62,10 @@ test('US-086-AC3: no text starting "Preview:" on Home or Settings', async ({ pag
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await noPreview(page, 'Settings');
+  await page.getByRole('button', { name: 'Back to home' }).click();
+  await page.getByTestId('item-card').first().getByRole('button', { name: /^Open/ }).click();
+  await expect(page.getByRole('link', { name: 'All classes and events' })).toBeVisible();
+  await noPreview(page, 'Item screen');
 });
 
 test.describe('Connect', () => {
