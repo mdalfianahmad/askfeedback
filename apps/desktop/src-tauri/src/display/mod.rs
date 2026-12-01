@@ -3,4 +3,5 @@
 
 pub mod commands;
 pub mod host;
+pub mod log;
 pub mod spec;
