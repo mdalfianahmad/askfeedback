@@ -40,6 +40,7 @@ pub struct FullscreenResult {
 
 struct Active {
     strategy: Strategy,
+    monitor_name: String,
     prior: Option<ReadBack>,
     watch: u64,
 }
@@ -88,6 +89,21 @@ fn record(app: &AppHandle<impl Runtime>, lines: Vec<String>) {
 /// Runs the strategies for `label` on the chosen target. Blocking: call off the main thread.
 pub fn enter<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<FullscreenResult, String> {
     let window = qr_window(app, label)?;
+    // Already fullscreen: report it, never re-run (that would overwrite the saved prior bounds).
+    if let Some(a) = app
+        .state::<DisplayState>()
+        .active
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(label)
+    {
+        return Ok(FullscreenResult {
+            ok: true,
+            monitor_name: a.monitor_name.clone(),
+            strategy: Some(a.strategy.code().to_string()),
+            tried: Vec::new(),
+        });
+    }
     let ms = monitors(&window);
     let main = app.get_webview_window("main");
     let target_idx = choose_target(
