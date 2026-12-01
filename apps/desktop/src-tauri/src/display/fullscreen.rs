@@ -1,0 +1,287 @@
+//! `qr_fullscreen` / `qr_exit_fullscreen`, the watcher thread and the `qr-fullscreen-changed` event.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use display_logic::{
+    choose_target, enter_fullscreen, exit_rect, find_monitor, leave_fullscreen, strategy_order,
+    Monitor, Outcome, ReadBack, Rect, Strategy, WatchAction, Watcher, WindowDriver, WATCH_POLL_MS,
+};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow};
+
+use super::driver::{to_monitor, TauriDriver, PLATFORM};
+use super::log::DisplayLog;
+
+pub const FULLSCREEN_EVENT: &str = "qr-fullscreen-changed";
+
+/// Payload of `qr-fullscreen-changed`.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FullscreenChanged {
+    pub label: String,
+    pub active: bool,
+    pub monitor_name: Option<String>,
+    pub strategy: Option<String>,
+}
+
+/// What `qr_fullscreen` returns to the QR window.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FullscreenResult {
+    pub ok: bool,
+    pub monitor_name: String,
+    pub strategy: Option<String>,
+    /// Strategy letters tried, in order (shown when every one failed, US-035-AC5).
+    pub tried: Vec<String>,
+}
+
+struct Active {
+    strategy: Strategy,
+    prior: Option<ReadBack>,
+    watch: u64,
+}
+
+#[derive(Default)]
+pub struct DisplayState {
+    active: Mutex<HashMap<String, Active>>,
+    pub log: Mutex<DisplayLog>,
+    next_watch: AtomicU64,
+}
+
+fn qr_window<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<WebviewWindow<R>, String> {
+    if !label.starts_with("qr-") {
+        return Err("not a QR window".into());
+    }
+    app.get_webview_window(label)
+        .ok_or_else(|| "QR window not open".to_string())
+}
+
+fn monitors<R: Runtime>(w: &WebviewWindow<R>) -> Vec<Monitor> {
+    w.available_monitors()
+        .map(|ms| ms.iter().map(to_monitor).collect())
+        .unwrap_or_default()
+}
+
+fn index_of<R: Runtime>(w: Option<&WebviewWindow<R>>, ms: &[Monitor]) -> Option<usize> {
+    let m = w?.current_monitor().ok()??;
+    find_monitor(ms, &to_monitor(&m))
+}
+
+fn emit<R: Runtime>(app: &AppHandle<R>, payload: FullscreenChanged) {
+    let _ = app.emit(FULLSCREEN_EVENT, payload);
+}
+
+fn record(app: &AppHandle<impl Runtime>, lines: Vec<String>) {
+    let state = app.state::<DisplayState>();
+    let mut log = state
+        .log
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    for line in lines {
+        log.push(line);
+    }
+}
+
+/// Runs the strategies for `label` on the chosen target. Blocking: call off the main thread.
+pub fn enter<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<FullscreenResult, String> {
+    let window = qr_window(app, label)?;
+    let ms = monitors(&window);
+    let main = app.get_webview_window("main");
+    let target_idx = choose_target(
+        &ms,
+        index_of(main.as_ref(), &ms),
+        index_of(Some(&window), &ms),
+    )
+    .ok_or("no display found")?;
+    let target = ms[target_idx].clone();
+    let order = strategy_order(PLATFORM);
+    let report = enter_fullscreen(
+        &mut TauriDriver {
+            window: window.clone(),
+        },
+        &target,
+        &order,
+    );
+    record(app, report.log.clone());
+    match report.outcome {
+        Outcome::Fullscreen { strategy } => {
+            let state = app.state::<DisplayState>();
+            let watch = state.next_watch.fetch_add(1, Ordering::SeqCst);
+            state
+                .active
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(
+                    label.to_string(),
+                    Active {
+                        strategy,
+                        prior: report.prior,
+                        watch,
+                    },
+                );
+            emit(
+                app,
+                FullscreenChanged {
+                    label: label.to_string(),
+                    active: true,
+                    monitor_name: Some(target.name.clone()),
+                    strategy: Some(strategy.code().to_string()),
+                },
+            );
+            spawn_watcher(
+                app.clone(),
+                label.to_string(),
+                target.clone(),
+                strategy,
+                watch,
+            );
+            Ok(FullscreenResult {
+                ok: true,
+                monitor_name: target.name,
+                strategy: Some(strategy.code().to_string()),
+                tried: report
+                    .attempts
+                    .iter()
+                    .map(|a| a.strategy.code().to_string())
+                    .collect(),
+            })
+        }
+        Outcome::Windowed { tried } => Ok(FullscreenResult {
+            ok: false,
+            monitor_name: target.name,
+            strategy: None,
+            tried: tried.iter().map(|s| s.code().to_string()).collect(),
+        }),
+    }
+}
+
+/// Leaves fullscreen for `label` (no-op if it is not fullscreen). Never focuses the QR window.
+pub fn exit<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<(), String> {
+    let state = app.state::<DisplayState>();
+    let Some(active) = state
+        .active
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(label)
+    else {
+        return Ok(());
+    };
+    let window = qr_window(app, label)?;
+    let ms = monitors(&window);
+    let main = app.get_webview_window("main");
+    let (prior_rect, prior_monitor) = match &active.prior {
+        Some(p) => (p.window, p.monitor.as_ref()),
+        // Unknown prior bounds: treat the old monitor as gone, so the window is centred on main.
+        None => (Rect::new(0, 0, 560, 800), None),
+    };
+    let rect = exit_rect(prior_rect, prior_monitor, &ms, index_of(main.as_ref(), &ms));
+    let mut driver = TauriDriver { window };
+    leave_fullscreen(&mut driver, active.strategy, rect);
+    emit(
+        app,
+        FullscreenChanged {
+            label: label.to_string(),
+            active: false,
+            monitor_name: None,
+            strategy: None,
+        },
+    );
+    Ok(())
+}
+
+/// Undoes fullscreen before a QR window closes, so macOS shows the menu bar and Dock again.
+pub fn forget<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
+    let state = app.state::<DisplayState>();
+    let removed = state
+        .active
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(window.label());
+    if let Some(active) = removed {
+        let mut driver = TauriDriver {
+            window: window.clone(),
+        };
+        let here = driver
+            .read_back()
+            .map(|r| r.window)
+            .unwrap_or(Rect::new(0, 0, 560, 800));
+        leave_fullscreen(&mut driver, active.strategy, here);
+        emit(
+            app,
+            FullscreenChanged {
+                label: window.label().to_string(),
+                active: false,
+                monitor_name: None,
+                strategy: None,
+            },
+        );
+    }
+}
+
+fn still_watching<R: Runtime>(app: &AppHandle<R>, label: &str, watch: u64) -> bool {
+    let state = app.state::<DisplayState>();
+    let active = state
+        .active
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    active.get(label).is_some_and(|a| a.watch == watch)
+}
+
+/// Polls the monitor list every 2 s while `label` is fullscreen (US-038).
+fn spawn_watcher<R: Runtime>(
+    app: AppHandle<R>,
+    label: String,
+    target: Monitor,
+    strategy: Strategy,
+    watch: u64,
+) {
+    std::thread::spawn(move || {
+        let mut watcher = Watcher::new(target, strategy);
+        loop {
+            std::thread::sleep(Duration::from_millis(WATCH_POLL_MS));
+            if !still_watching(&app, &label, watch) {
+                return;
+            }
+            let ms: Vec<Monitor> = app
+                .available_monitors()
+                .map(|v| v.iter().map(to_monitor).collect())
+                .unwrap_or_default();
+            match watcher.poll(&ms) {
+                WatchAction::Nothing => {}
+                WatchAction::ExitToMain => {
+                    let _ = exit(&app, &label);
+                    return;
+                }
+                WatchAction::Rerun { strategy, target } => {
+                    let Ok(window) = qr_window(&app, &label) else {
+                        return;
+                    };
+                    let report =
+                        enter_fullscreen(&mut TauriDriver { window }, &target, &[strategy]);
+                    record(&app, report.log.clone());
+                    if !matches!(report.outcome, Outcome::Fullscreen { .. }) {
+                        let state = app.state::<DisplayState>();
+                        state
+                            .active
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .remove(&label);
+                        emit(
+                            &app,
+                            FullscreenChanged {
+                                label: label.clone(),
+                                active: false,
+                                monitor_name: None,
+                                strategy: None,
+                            },
+                        );
+                        return;
+                    }
+                }
+            }
+        }
+    });
+}

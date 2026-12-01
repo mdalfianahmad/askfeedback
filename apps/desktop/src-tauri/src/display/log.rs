@@ -14,13 +14,16 @@ pub struct DisplayLog {
 impl DisplayLog {
     /// Records one attempt's line.
     pub fn push(&mut self, line: String) {
-        let _ = line;
-        todo!()
+        eprintln!("{line}");
+        self.lines.push_back(line);
+        while self.lines.len() > KEPT_LINES {
+            self.lines.pop_front();
+        }
     }
 
     /// The kept lines, oldest first.
     pub fn lines(&self) -> Vec<String> {
-        todo!()
+        self.lines.iter().cloned().collect()
     }
 }
 
@@ -33,7 +36,9 @@ mod tests {
     fn us035_ac3_every_attempt_line_is_kept_for_diagnostics_and_only_the_last_20() {
         let mut log = DisplayLog::default();
         assert!(log.lines().is_empty());
-        log.push("fullscreen strategy=a result=mismatch monitor=Built-in size=2880x1800 scale=2".into());
+        log.push(
+            "fullscreen strategy=a result=mismatch monitor=Built-in size=2880x1800 scale=2".into(),
+        );
         log.push("fullscreen strategy=b result=ok monitor=Projector size=1920x1080 scale=1".into());
         assert_eq!(log.lines().len(), 2);
         assert!(log.lines()[0].contains("strategy=a"));

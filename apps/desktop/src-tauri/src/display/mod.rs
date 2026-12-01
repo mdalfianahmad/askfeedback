@@ -2,6 +2,8 @@
 //! choice, strategy order, read-back, exit placement and the watcher live in `display-logic`.
 
 pub mod commands;
+pub mod driver;
+pub mod fullscreen;
 pub mod host;
 pub mod log;
 pub mod spec;
