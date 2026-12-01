@@ -99,6 +99,9 @@ Entry format:
 - Watch out:
   - Relay test helpers call `app.fetch` with an env object built per call (not `SELF`), so the clock and hooks can be injected. The client address is `CF-Connecting-IP`.
   - Storage is isolated per test file but shared between tests in one file: reset tables in `beforeEach` (`resetTables`).
-  - `GET /api/health` stays keyless for the e2e web server and is exempt in the US-005-AC1 enumeration (deviation).
+  - `GET /api/health` stays keyless (e2e web server readiness) and is exempt in the US-005-AC1 enumeration. Owner-accepted deviation.
+  - Known limitation (owner-accepted): the key lockout check and the failure count are separate statements, so a parallel burst from one address can land a few more than 10 wrong keys before the 429s start. Keys are 80-bit, so this does not matter in practice.
+  - CORS runs before the config guard. A preflight from an allowed origin gets 204 even while the relay is MISCONFIGURED, and the 500 that follows carries `Access-Control-Allow-Origin`, so the desktop can read it.
+  - Seed vs boards: RT8W3H's `questionCount` is 5 (the five B5 questions), but board B1 says 6. S7 reconciles this.
   - Rate counters older than 24 h are not purged yet (SC-13). Whoever builds the cron does it.
   - US-092-AC6 relay half is done for `POST /api/workspace`, `POST /api/workspace/rotate`, `POST /api/items` and `PATCH /api/items/:id`. S3 owes form PUT and submissions.
