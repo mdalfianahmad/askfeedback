@@ -348,9 +348,9 @@ describe('US-015 rename a class or event', () => {
     expect(await snapshot(db, JOBS)).toHaveLength(1);
   });
 
-  it('US-015-AC3: rename and job are one batch; a fault after the first statement leaves neither', async () => {
+  it('US-015-AC3: rename and job are one batch; a fault after the rename, before the job insert, leaves neither', async () => {
     const before = [await snapshot(db, ITEMS), await snapshot(db, JOBS)];
-    const res = await api({ hooks: { batchFault: (i) => i === 1 } }).patch(`/api/items/${BUSINESS.id}`, { name: 'Business Law, Friday' });
+    const res = await api({ hooks: { batchFault: (i) => i === 2 } }).patch(`/api/items/${BUSINESS.id}`, { name: 'Business Law, Friday' });
     expect(res.status).toBe(500);
     expect([await snapshot(db, ITEMS), await snapshot(db, JOBS)]).toEqual(before);
   });
