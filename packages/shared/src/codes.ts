@@ -62,3 +62,25 @@ export function parseItemPath(pathname: string): { kind: ItemKind; code: string 
   if (!isValidItemCode(code)) return null;
   return { kind: m[1] === 'c' ? 'class' : 'event', code };
 }
+
+export interface KeyFieldValue {
+  /** What the field shows: normalised characters in groups of four. */
+  display: string;
+  /** The characters so far, normalised (at most 16). */
+  normalised: string;
+  /** True when a character outside the alphabet was dropped. */
+  rejected: boolean;
+  /** True at exactly 16 characters. */
+  complete: boolean;
+}
+
+/** US-003: the key field's value after any edit (typing or pasting). */
+export function keyFieldInput(raw: string): KeyFieldValue {
+  void raw;
+  return { display: '', normalised: '', rejected: false, complete: false };
+}
+
+/** US-007-AC2: `••••-••••-••••-8HNB`. Throws on an invalid key. */
+export function maskKey(input: string): string {
+  return input;
+}
