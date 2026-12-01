@@ -290,3 +290,49 @@ Entry format:
   - e2e class specs answer `/live` and the item's spreadsheet link with `page.route` (the seeded sittings are old and the seeded class has no sheet); everything else is the real local relay.
   - `openSessions` is module state: tests that touch it call `openSessions.reset()` in `afterEach`.
   - The first axe pass is limited to the rules `color-contrast, label, button-name, link-name, aria-allowed-attr, aria-valid-attr-value` (the criterion says contrast and label).
+
+## S09 · Desktop: event builder and event live · 2026-12-01
+- Shipped: US-021 (AC4, AC5), US-040 (AC1, AC2), US-041 (AC1–AC7), US-042 (AC1–AC3), US-043 (AC1–AC5), US-044 (AC1), US-045 (AC1, AC2, AC4, AC5, AC6), US-046 (AC2, AC3, AC4), US-047 (AC2), US-048 (AC2–AC5), US-049 (AC1, AC3), US-050 (AC1–AC4). Carried from S7/S8 and closed here: US-077-AC2, US-078-AC1/AC2, US-086-AC2/AC3, US-037-AC3 for the event screens.
+- Not closed / PARTIAL: US-042-AC2 *by mouse drag*. Tested with synthetic DOM drag events only (no real mouse in a cloud session); Move up/down are fully tested. See the LEDGER open item (`dragDropEnabled` on Windows). Nothing else in scope is open.
+- Layout (`apps/desktop/src/event/`):
+  - `EventBuilder.tsx` (B5), `QuestionCard.tsx`, `formModel.ts` (pure draft rules: add, duplicate, remove, insert, move, switchType with remembered options, duplicate options), `formApi.ts` (GET form with the item, PUT form; `asForm` also reads the FORM_STALE `detail`), `autosave.ts` (`Autosaver`: 600 ms quiet, one PUT in flight, SC-10 backoff retries that also wait for 600 ms of quiet, FORM_STALE and SESSION_OPEN stop saving, `flush()` for Start), `useFormDraft.ts`, `builder.css`.
+  - `EventLive.tsx` (B6), `useEventLive.ts` (one 2 s poller of `/live?after=0`, keeps only count, lastAt, open and sitting; Google state of every poll goes to `reportGoogle`), `useCountBadge.ts` (+N badge, 1.2 s; reduced motion), `event-live.css`.
+  - Reused from S8: `StartStopButton`, `ShowQrButton`, `OpenSpreadsheetButton`, `StoppedBanner` (new `kind="event"` text), `ItemHeader` (back link, title, More, fullscreen chip), `openSessions.setScreen` from Event live.
+  - Tests: `builder-test-utils.ts` (stub relay: GET item with form, PUT form with versions/FORM_STALE/SESSION_OPEN, event live feed, Start/Stop), `builder.*.test.tsx`, `EventLive.test.tsx`; e2e `e2e/desktop/event.spec.ts`, `event-helpers.ts`, additions to `layout.spec.ts`.
+- Failing line first, per criterion (RED before code):
+  - US-040-AC1/AC2, US-047-AC2: `Unable to find role="textbox" and name "Form title"`.
+  - US-041: AC1 `Unable to find an accessible element with the role "button" and name "Add question"`; AC2/3/4/6/7 `Unable to find an element by: [data-testid="question-card"]`; AC5 `Unable to find an element with the text: No questions yet. Add your first question.`; shared `optionCountLabel`: `expected [ undefined, undefined, …(2) ] to deeply equal [ '0 options', '1 option', …(2) ]`.
+  - US-043: AC1 `expected [] to deeply equal [ 'Option 1' ]`; AC2 `expected [] to deeply equal [ 'Friend or family', …(3) ]`; AC3 `Unable to find … name "+ Add option"` / `"Remove option"`; AC5 `Unable to find an element with the display value: Short answer text.`. AC4 failed with the pills missing (same file).
+  - US-044-AC1: `expected 'false' to be 'true'`, `expected 'rgb(20, 107, 58)' to be 'rgb(184, 169, 143)'`.
+  - US-042: `Unable to find an accessible element with the role "button" and name "Drag to reorder"` / `"Move up"` / `"Move down"`.
+  - US-045: AC2/AC5 `expected [ { kind: 'fetch', …(4) } ] to have a length of +0 but got 1` and `… length of 1 but got 2`; AC4 `Unable to find an element with the text: These questions were changed on another computer…`; AC6 `at 2000: expected [ … ] to have a length of 2 but got 1`, `Unable to find an accessible element with the role "dialog"`.
+  - US-046: AC2 `Unable to find an element with the text: Questions are locked while responses are being collected…`; AC4 `Unable to find an element with the text: Your last change wasn't saved because the session started.`; AC3 and every Event live test (US-048/049/050, US-077-AC2, US-078, US-037-AC3, US-039-AC1): `Unable to find role="button" and name /Show QR code/` (29 failed).
+  - US-021-AC4/AC5: `Unable to find an accessible element with the role "button" and name /Start collecting responses|Starting…/` (8 failed).
+  - Passed on their first run (basic autosave already existed from the US-040 commit; the header already carried the chip): US-045-AC1 (2 tests), "leave with nothing unsaved", US-037-AC3 on the builder, the "drop with no drag" test. Shown red by deliberate mutation instead: debounce 300 ms (6 tests fail), failed header text, saved header text (5 fail), always ask before leaving, drop without drag (`move(Math.max(0, from), to)`).
+  - Guards shown red against a broken version: no in-flight guard (US-045-AC5), no quiet check on retry, FORM_STALE treated as a failure, SESSION_OPEN treated as a failure, undo kept 6 s, badge on first load, Edit questions enabled while open, reduced motion ignored, choice→choice dropping options, layout (`gap: 420px; flex-wrap: nowrap` on the Event live actions: `Error: Edit questions right`, 6 failed). The mutation "badge across sittings" survived; its test (`a new sitting holding more responses…`) was added and fails against it.
+- Decisions made inside the brief's limits (conservative):
+  - Questions are saved with client-minted IDs (`fqn_…`); the relay keeps known IDs and gives other ones a new ID per save (LEDGER item).
+  - The description is a two-row `textarea` (500 code points can be long), not the board's one-line input.
+  - Header save text adds "Not saved yet." for an empty title, FORM_STALE and SESSION_OPEN (PRD only names the three states of US-045-AC1). "Changes save as you type" (board) shows before the first edit and while an edit waits for its 600 ms.
+  - An empty form title blocks the PUT (relay requires 1–120), the rest of the draft keeps waiting; Start then says "Changes not saved yet. Try again in a moment."
+  - Leaving: the back link asks ("Changes not saved yet. Leave anyway?", buttons Cancel / Leave) while status is pending, invalid, saving, failed or stale. After a SESSION_OPEN answer it does not ask (the screen already said the change was lost). Archive/Delete from More are not guarded.
+  - The locked view shows when the 10 s item poll says `open` or when a save returns SESSION_OPEN. It lists the questions (and options) as plain text.
+  - Undo of a delete selects the restored card; Delete selects the previous card (the next if it was first); a second delete replaces the message and only the latest can be undone.
+  - Duplicate options: empty options are not "duplicates" of each other (Start reports them as an empty option instead).
+  - FORM_INVALID selects and highlights `detail.questionIndex`; the highlight lasts until the next edit. An index the form does not have highlights nothing.
+  - The builder's Start is disabled offline ("Needs a connection to the server.") and hidden in the locked view.
+  - Edit questions on Event live is disabled until the first poll answers, and while open (tooltip "Stop the session to edit questions.").
+  - Event live keeps nothing but count, lastAt, open and sitting from `/live`; any other field (answers) is dropped at the hook. The Event live screen-name is "Event" (an S7 test reads it).
+  - US-048-AC2: no badge on the first load, after a new sitting appears, or on a fall; a rise of N between two polls of the same sitting shows "+N" for 1200 ms, replacing any badge still showing.
+  - US-039-AC1 for events: Event live feeds `openSessions` like the class screen (test added).
+- Outside file scope (reported): `apps/desktop/src/App.tsx` (routes), `apps/desktop/src/session/StoppedBanner.tsx` (event wording), `packages/shared/src/meta.ts` + `packages/shared/test/meta.test.ts` (`optionCountLabel`: "1 option" / "k options"), `LEDGER.md`.
+- New setup the owner must do: none. No new variables, migrations, dependencies or permissions. Drag and drop is native HTML5 (no library).
+- Owner checks now possible (not seen here, no screen, no real mouse):
+  - Drag a question card by its handle on the Mac build and on Windows; if Windows ignores it, set `dragDropEnabled: false` on the main window in `tauri.conf.json` (LEDGER item).
+  - B5 and B6 by eye at 1280×800 against the boards (fonts, the badge motion, the green Required track).
+  - Two laptops: edit the same event on both and watch "These questions were changed on another computer…" and Load latest; start on one while the other edits: "Your last change wasn't saved because the session started."
+  - Real phone response → the "+1" badge and "Latest response at …" on Event live.
+- Watch out:
+  - Desktop component tests need the form load and the store subscription to settle before the first keystroke (`openEventCard` awaits an empty `act`).
+  - Timing tests use margins (500/650 ms around 600) because Vitest's fake clock also follows real time (`shouldAdvanceTime`).
+  - e2e event specs create their own events on the local relay (unique names) and delete them; run `npm run build:audience` and `npm run build:desktop` first.
