@@ -184,7 +184,9 @@ describe('US-020 start a class session', () => {
 
 describe('US-021 start an event session', () => {
   it('US-021-AC1: start stores the question snapshot (id, text, type, required, options, in order) and form version, and queues ensure_tab with the event header', async () => {
-    await db.prepare('UPDATE items SET form_version = 7 WHERE id = ?').bind(OPEN_HOUSE.id).run();
+    // Save the same questions once through the API so the form version moves to 2.
+    const form = (await json<{ form: { questions: unknown[] } }>(await api().get(`/api/items/${OPEN_HOUSE.id}`))).form;
+    expect((await api().put(`/api/items/${OPEN_HOUSE.id}/form`, { title: 'Open House 2026', description: '', version: 1, questions: form.questions })).status).toBe(200);
     const res = await start(OPEN_HOUSE.id);
     expect(res.status).toBe(200);
     const { sitting } = await json<{ sitting: Sitting }>(res);
@@ -196,7 +198,7 @@ describe('US-021 start an event session', () => {
       .all<{ id: string; text: string; type: string; required: number; options_json: string }>();
     expect(stored.results.map((q) => q.id)).toEqual(expected.map((q) => q.id));
     expect(JSON.parse(row!.questions_snapshot_json as string)).toEqual(expected);
-    expect(row!.form_version).toBe(7);
+    expect(row!.form_version).toBe(2);
     expect(row!.name_snapshot).toBe('Open House 2026');
     const jobs = await jobsFor(sitting.id);
     expect(jobs).toHaveLength(1);
@@ -251,7 +253,7 @@ describe('US-016-AC4 archived items cannot start', () => {
 
   it('start on an unknown or deleted item returns 404', async () => {
     expect((await start('it_doesnotexist0000000')).status).toBe(404);
-    await db.prepare('UPDATE items SET deleted_at = ? WHERE id = ?').bind(TEST_NOW, ECONOMICS.id).run();
+    expect((await api().del(`/api/items/${ECONOMICS.id}`)).status).toBe(204);
     expect((await start(ECONOMICS.id)).status).toBe(404);
     expect((await stop(ECONOMICS.id)).status).toBe(404);
   });
@@ -259,7 +261,9 @@ describe('US-016-AC4 archived items cannot start', () => {
 
 describe('US-044-AC2 and US-047-AC1 questions at Start', () => {
   it('US-044-AC2: required is copied into the sitting snapshot at Start', async () => {
-    await db.prepare('UPDATE form_questions SET required = 1 - required WHERE item_id = ?').bind(OPEN_HOUSE.id).run();
+    const form = (await json<{ form: { questions: { required: boolean }[] } }>(await api().get(`/api/items/${OPEN_HOUSE.id}`))).form;
+    const flipped = form.questions.map((q) => ({ ...q, required: !q.required }));
+    expect((await api().put(`/api/items/${OPEN_HOUSE.id}/form`, { title: 'Open House 2026', description: '', version: 1, questions: flipped })).status).toBe(200);
     const { sitting } = await json<{ sitting: Sitting }>(await start(OPEN_HOUSE.id));
     const snap = JSON.parse((await sittingRow(sitting.id))!.questions_snapshot_json as string) as { required: boolean }[];
     expect(snap.map((q) => q.required)).toEqual(eventQuestions.map((q) => !q.required));

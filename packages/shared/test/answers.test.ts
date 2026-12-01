@@ -25,7 +25,8 @@ describe('event answers against the form', () => {
     expect(problem({ ...valid, [heard]: 'Television' })).toEqual({ field: `answers.${heard}`, rule: 'not_an_option' });
     expect(problem({ ...valid, [parts]: ['Dinner', 'Karaoke'] })).toEqual({ field: `answers.${parts}`, rule: 'not_an_option' });
     expect(problem({ ...valid, [parts]: ['Dinner', 'Dinner'] })).toEqual({ field: `answers.${parts}`, rule: 'duplicate_option' });
-    const { [heard]: _omit, ...withoutRequired } = valid;
+    const withoutRequired: Record<string, unknown> = { ...valid };
+    delete withoutRequired[heard];
     expect(problem(withoutRequired)).toEqual({ field: `answers.${heard}`, rule: 'required' });
     expect(problem({ ...valid, [heard]: '' })).toEqual({ field: `answers.${heard}`, rule: 'required' });
     expect(problem({ ...valid, [name]: 'x'.repeat(301) })).toEqual({ field: `answers.${name}`, rule: 'max', limit: 300 });

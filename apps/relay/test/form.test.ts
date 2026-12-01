@@ -166,7 +166,7 @@ describe('US-040 and US-043 limits', () => {
     const body = { title: 'T', description: '', version: 1, questions: [] };
     expect((await put(CONTRACTS.id, body)).status).toBe(404);
     expect((await put('it_doesnotexist0000000', body)).status).toBe(404);
-    await db.prepare('UPDATE items SET deleted_at = ? WHERE id = ?').bind(TEST_NOW, OPEN_HOUSE.id).run();
+    expect((await api().del(`/api/items/${OPEN_HOUSE.id}`)).status).toBe(204);
     expect((await put(OPEN_HOUSE.id, body)).status).toBe(404);
   });
 });
