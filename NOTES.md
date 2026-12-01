@@ -85,7 +85,7 @@ Entry format:
   - Workspace, verify and rotate success bodies are `{ok: true}`. They never echo a key.
   - `GET /api/items?archived=1` lists archived items only; without it, non-archived only. Both return `archivedCount`.
   - Item names: the shared `itemName` schema has no 80 cap and no newline→space step. `apps/relay/src/names.ts` adds both on top of shared `cleanText`/`textLength`. Move it into `packages/shared` when the desktop name field (US-014-AC3) is built.
-  - NAME_TAKEN is checked twice: first in JavaScript with `toLowerCase` (handles Unicode), then again by the write itself with SQL `lower()`. The SQL check only covers ASCII, so two creates racing with names that differ only in non-ASCII case can both succeed.
+  - NAME_TAKEN: names are compared in JavaScript (`toLowerCase`, Unicode-aware). Every create and rename also swaps a version token in `kv` (key `items.names_version`) in the same batch, and the write only lands if its swap won. A concurrent name write forces a re-read, so the check cannot race. SQL `lower()` stays as a second guard.
   - Renaming to the identical stored name returns 200 and queues no job.
   - Code generation: 1 try plus 5 retries on a `items.code` UNIQUE failure, then 500 INTERNAL.
   - Test seams: `env.TEST_HOOKS` `{clock, codeGen, batchFault, afterKeyCheck}`. They are honoured only when `ENVIRONMENT=development`, and only as functions (wrangler vars can't hold functions).
