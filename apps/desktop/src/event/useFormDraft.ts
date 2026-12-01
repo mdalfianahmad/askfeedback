@@ -52,5 +52,15 @@ export function useFormDraft(itemId: string, itemName: string | null): FormDraft
     saver?.subscribe ?? (() => () => {}),
     saver?.get ?? (() => null),
   );
-  return { loaded: saver !== null, loadError, view, edit: (fn) => saver && saver.edit(fn(saver.get().draft)) };
+  return {
+    loaded: saver !== null,
+    loadError,
+    view,
+    edit(fn) {
+      if (!saver) return;
+      const current = saver.get().draft;
+      const next = fn(current);
+      if (next !== current) saver.edit(next);
+    },
+  };
 }

@@ -16,13 +16,44 @@ export interface QuestionCardProps {
   onDelete: () => void;
   canDuplicate: boolean;
   limitNote: string | undefined;
+  /** Move up / down (US-042); null where the move is not possible. */
+  onMove: (delta: -1 | 1) => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onDropHere: () => void;
 }
 
-export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, onDelete, canDuplicate, limitNote }: QuestionCardProps) {
+export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, onDelete, canDuplicate, limitNote, onMove, canMoveUp, canMoveDown, onDragStart, onDragEnd, onDropHere }: QuestionCardProps) {
   const empty = q.text.trim() === '';
   const dup = isChoice(q.type) && hasDuplicateOptions(q.options);
   return (
-    <div className={selected ? 'q-card q-card-selected' : 'q-card'} data-testid="question-card">
+    <div
+      className={selected ? 'q-card q-card-selected' : 'q-card'}
+      data-testid="question-card"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        onDropHere();
+      }}
+    >
+      <button
+        type="button"
+        className="q-handle"
+        aria-label="Drag to reorder"
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer?.setData('text/plain', q.id);
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+          onDragStart();
+        }}
+        onDragEnd={onDragEnd}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="#8a7d68" aria-hidden="true">
+          <circle cx="9" cy="6" r="1.8" /><circle cx="15" cy="6" r="1.8" /><circle cx="9" cy="12" r="1.8" /><circle cx="15" cy="12" r="1.8" /><circle cx="9" cy="18" r="1.8" /><circle cx="15" cy="18" r="1.8" />
+        </svg>
+      </button>
       {selected ? (
         <div className="q-editor">
           <div className="q-text-field">
@@ -77,6 +108,12 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
             </div>
           )}
           <div className="q-actions">
+            <button type="button" className="q-link" disabled={!canMoveUp} onClick={() => onMove(-1)}>
+              Move up
+            </button>
+            <button type="button" className="q-link" disabled={!canMoveDown} onClick={() => onMove(1)}>
+              Move down
+            </button>
             <button type="button" className="q-link" disabled={!canDuplicate} title={limitNote} onClick={onDuplicate}>
               Duplicate
             </button>

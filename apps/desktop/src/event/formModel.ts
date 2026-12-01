@@ -121,3 +121,12 @@ export function hasDuplicateOptions(options: readonly string[]): boolean {
   }
   return false;
 }
+
+/** US-042-AC2: the question at `from` takes the place of the one at `to`; the others shift. */
+export function moveTo(d: Draft, from: number, to: number): Draft {
+  if (from === to || from < 0 || to < 0 || from >= d.questions.length || to >= d.questions.length) return d;
+  const questions = [...d.questions];
+  const [q] = questions.splice(from, 1);
+  questions.splice(to, 0, q!);
+  return { ...d, questions };
+}

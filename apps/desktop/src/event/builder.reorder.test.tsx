@@ -91,6 +91,6 @@ describe('US-042 reorder questions', () => {
     expect((screen.getByRole('button', { name: 'Move down' }) as HTMLButtonElement).disabled).toBe(true);
     // Clicking a disabled button moves nothing.
     fireEvent.click(screen.getByRole('button', { name: 'Move down' }));
-    expect(card(5).textContent).toContain('5.');
+    expect((within(card(5)).getByRole('textbox', { name: 'Question text' }) as HTMLInputElement).value).toBe('Your name (optional)');
   });
 });

@@ -1,6 +1,6 @@
 // Event builder (B5): form title and description, the question cards, autosave, Start collecting responses.
 import { clipToLimit, textLength } from '@askfeedback/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ItemHeader } from '../items/ItemHeader.tsx';
 import { useItem } from '../items/useItem.ts';
 import type { SaveStatus } from './autosave.ts';
@@ -13,6 +13,7 @@ import {
   addQuestion,
   duplicateAt,
   insertAt,
+  moveTo,
   removeAt,
   titleMissing,
   updateQuestion,
@@ -47,6 +48,7 @@ export function EventBuilder({ itemId }: { itemId: string }) {
   const status: SaveStatus = form.view?.status ?? 'idle';
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ q: DraftQuestion; index: number } | null>(null);
+  const dragging = useRef<string | null>(null);
   const count = draft?.questions.length ?? 0;
   const full = count >= FORM_MAX_QUESTIONS;
 
@@ -75,6 +77,12 @@ export function EventBuilder({ itemId }: { itemId: string }) {
     form.edit(() => r.draft);
     setSelectedId(r.next);
     setUndo({ q: r.removed, index });
+  };
+  const move = (from: number, to: number) => form.edit((d) => moveTo(d, from, to));
+  const dropOn = (to: number) => {
+    const from = draft?.questions.findIndex((x) => x.id === dragging.current) ?? -1;
+    dragging.current = null;
+    if (from >= 0) move(from, to);
   };
   const restore = () => {
     if (!draft || !undo) return;
@@ -147,6 +155,12 @@ export function EventBuilder({ itemId }: { itemId: string }) {
                     onDelete={() => remove(i)}
                     canDuplicate={!full}
                     limitNote={full ? LIMIT_NOTE : undefined}
+                    onMove={(delta) => move(i, i + delta)}
+                    canMoveUp={i > 0}
+                    canMoveDown={i < count - 1}
+                    onDragStart={() => (dragging.current = q.id)}
+                    onDragEnd={() => (dragging.current = null)}
+                    onDropHere={() => dropOn(i)}
                   />
                 ))}
               </div>
