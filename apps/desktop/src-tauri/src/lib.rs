@@ -3,6 +3,7 @@
 pub mod credentials;
 pub mod display;
 pub mod redact;
+pub mod windows;
 
 use tauri::Manager;
 
