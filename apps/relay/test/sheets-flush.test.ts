@@ -304,4 +304,24 @@ describe('US-069-AC8 cron limit', () => {
     expect(created()).toHaveLength(12);
     expect(created().slice(10)).toEqual(['Class 11', 'Class 12']);
   });
+
+  it('US-069-AC8: items that cannot progress (creation backing off, rows waiting for their tab) take no cron slot', { timeout: 30_000 }, async () => {
+    const healthy = await ready(ctx, 'Healthy class');
+    const t = ctx.clock.now();
+    await setFault({ kind: 'transient', untilMs: t + 1, methods: ['writeRows'] });
+    await ask(ctx, healthy.code, healthy.sid, 'Healthy row?'); // fails at t: due again at t + 15 s
+    ctx.clock.set(t + 5_000);
+    await setFault({ kind: 'transient', untilMs: t + 60 * MINUTE, methods: ['createSpreadsheet'] });
+    for (let i = 1; i <= 10; i++) {
+      const blocked = await createItem(ctx, 'class', `Blocked ${String(i).padStart(2, '0')}`);
+      const sid = await start(ctx, blocked.id);
+      await flush(ctx, blocked.id); // create fails at t + 5 s: backing off until t + 20 s
+      await ask(ctx, blocked.code, sid, 'Waiting for a spreadsheet?'); // a row with no tab yet
+    }
+    ctx.clock.set(t + 15_000);
+    ctx.rec.calls.length = 0;
+    await cron(ctx);
+    expect((await subsOf(healthy.id))[0]!.sheet_status).toBe('written');
+    expect(ctx.rec.calls.map((c) => c.method)).toEqual(['writeRows']);
+  });
 });
