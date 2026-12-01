@@ -92,8 +92,10 @@ for (const [label, feed] of [
     await mockClassFeed(page, feed);
     await openSeededClass(page);
     await expect(page.getByRole('button', { name: /^(Stop|Start) session$/ })).toBeVisible();
-    if (feed.questions.length) await expect(page.getByTestId('bubble').first()).toBeVisible();
-    expect(await page.getByTestId('bubble').first().evaluate((el) => getComputedStyle(el).animationName).catch(() => 'none')).toBe('none');
+    if (feed.questions.length) {
+      await expect(page.getByTestId('bubble').first()).toBeVisible();
+      expect(await page.getByTestId('bubble').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+    }
     expect(await axeViolations(page)).toEqual([]);
   });
 }

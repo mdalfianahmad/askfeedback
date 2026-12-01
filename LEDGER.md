@@ -26,3 +26,4 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 - S8 closed the class-screen part of US-077-AC2 (Start/Stop), US-078-AC1/AC2, US-086-AC2/AC3 and US-037-AC3. Still S9's (event builder and event live): US-077-AC2 Start/Stop on the event live screen, US-078-AC1/AC2 on the event live feed, US-086-AC2/AC3 builder and event live, US-037-AC3 chip is in `ItemHeader` so S9 gets it by using the header. PARTIAL until S9.
 
 ## Accepted in writing (will not be closed)
+- US-032-AC1/AC2/AC3: layout shipped in 86da38c before its tests (944027f); tests shown red by mutation; accepted by owner 2026-12-01.

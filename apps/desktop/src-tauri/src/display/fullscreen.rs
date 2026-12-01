@@ -53,25 +53,39 @@ pub struct EnterGate {
     entering: Mutex<HashSet<String>>,
 }
 
-impl EnterGate {
-    /// True when the caller may run the strategies; false when a run is already in progress.
-    pub fn try_begin(&self, label: &str) -> bool {
-        self.entering
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(label.to_string())
-    }
+/// Holds a label for the length of one run; dropping it (normal return, early `?`, panic) frees the label.
+pub struct EnterGuard<'a> {
+    gate: &'a EnterGate,
+    label: String,
+}
 
-    pub fn end(&self, label: &str) {
-        self.entering
+impl Drop for EnterGuard<'_> {
+    fn drop(&mut self) {
+        self.gate
+            .entering
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(label);
+            .remove(&self.label);
     }
 }
 
-/// STUB (replaced in the feat commit): the guarded entry point `enter` runs through.
-pub fn enter_with<T>(_gate: &EnterGate, _label: &str, run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+impl EnterGate {
+    /// A guard when the caller may run the strategies; None when a run is already in progress.
+    pub fn try_begin(&self, label: &str) -> Option<EnterGuard<'_>> {
+        let fresh = self
+            .entering
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(label.to_string());
+        fresh.then(|| EnterGuard { gate: self, label: label.to_string() })
+    }
+}
+
+/// The guarded entry point `enter` runs through: `run` executes only if no run for `label` is in progress.
+pub fn enter_with<T>(gate: &EnterGate, label: &str, run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    let Some(_guard) = gate.try_begin(label) else {
+        return Err("fullscreen is already starting".to_string());
+    };
     run()
 }
 
@@ -120,13 +134,8 @@ fn record(app: &AppHandle<impl Runtime>, lines: Vec<String>) {
 /// Runs the strategies for `label` on the chosen target. Blocking: call off the main thread.
 pub fn enter<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<FullscreenResult, String> {
     let window = qr_window(app, label)?;
-    // Mark the window "entering" before anything runs: a second call during the ~2.4 s of strategies is refused.
-    if !app.state::<DisplayState>().gate.try_begin(label) {
-        return Err("fullscreen is already starting".to_string());
-    }
-    let result = enter_inner(app, label, window);
-    app.state::<DisplayState>().gate.end(label);
-    result
+    // Marked "entering" before anything runs: a second call during the ~2.4 s of strategies is refused.
+    enter_with(&app.state::<DisplayState>().gate, label, || enter_inner(app, label, window))
 }
 
 fn enter_inner<R: Runtime>(
@@ -354,13 +363,14 @@ mod tests {
 
     /// @covers US-035-AC1
     #[test]
-    fn s1_review_second_enter_for_one_label_is_refused_until_the_first_ends() {
+    fn s1_review_gate_is_per_label_and_frees_on_drop() {
         let g = EnterGate::default();
-        assert!(g.try_begin("qr-a"), "first call may run");
-        assert!(!g.try_begin("qr-a"), "second call while the first runs is refused");
-        assert!(g.try_begin("qr-b"), "another window is independent");
-        g.end("qr-a");
-        assert!(g.try_begin("qr-a"), "after the first ends a new call may run");
+        let first = g.try_begin("qr-a");
+        assert!(first.is_some());
+        assert!(g.try_begin("qr-a").is_none());
+        assert!(g.try_begin("qr-b").is_some(), "another window is independent");
+        drop(first);
+        assert!(g.try_begin("qr-a").is_some());
     }
 
     /// @covers US-035-AC1

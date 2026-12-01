@@ -44,9 +44,6 @@ export const openSessions = {
     qr.delete(id);
     set({ ...state, qr });
   },
-  clearQr(): void {
-    if (state.qr.size) set({ ...state, qr: new Set() });
-  },
   reset(): void {
     set(initial);
   },

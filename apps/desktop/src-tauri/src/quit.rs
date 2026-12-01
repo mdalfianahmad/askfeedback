@@ -38,7 +38,7 @@ pub fn open_session_set(state: tauri::State<'_, QuitState>, open: bool) {
     state.open.store(open, Ordering::SeqCst);
 }
 
-/// `app_quit()`: the host confirmed. Closes the QR windows, then exits; the keep-awake assertion is released at exit.
+/// `app_quit()`: the host confirmed. Exits (the QR windows go with the process); the keep-awake assertion is released at `RunEvent::Exit`.
 #[tauri::command]
 pub fn app_quit<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, QuitState>) {
     state.confirmed.store(true, Ordering::SeqCst);
