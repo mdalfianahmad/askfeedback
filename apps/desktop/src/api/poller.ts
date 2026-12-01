@@ -13,17 +13,74 @@ export interface Poller {
   readonly running: boolean;
 }
 
+const running = new Set<Poller>();
+
 export function createPoller<T>(fn: (signal: AbortSignal) => Promise<T>, intervalMs: number, handlers: PollerHandlers<T> = {}): Poller {
-  void fn;
-  void intervalMs;
-  void handlers;
-  return { start() {}, stop() {}, running: false };
+  let active = false;
+  let failures = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let inflight: AbortController | undefined;
+
+  const schedule = (ms: number) => {
+    if (active) timer = setTimeout(tick, ms);
+  };
+
+  async function tick() {
+    timer = undefined;
+    if (!active || inflight) return;
+    const ctl = new AbortController();
+    inflight = ctl;
+    const timeout = setTimeout(() => ctl.abort(), POLL_TIMEOUT_MS);
+    // A request that ignores the abort still counts as failed at 8 s.
+    const timedOut = new Promise<never>((_r, reject) =>
+      ctl.signal.addEventListener('abort', () => reject(new Error(`no answer in ${POLL_TIMEOUT_MS / 1000} s`))),
+    );
+    try {
+      const value = await Promise.race([fn(ctl.signal), timedOut]);
+      if (!active || inflight !== ctl) return;
+      failures = 0;
+      handlers.onResult?.(value);
+      schedule(intervalMs);
+    } catch (err) {
+      if (!active || inflight !== ctl) return;
+      failures += 1;
+      handlers.onError?.(err, failures);
+      schedule(BACKOFF_MS[Math.min(failures, BACKOFF_MS.length) - 1]!);
+    } finally {
+      clearTimeout(timeout);
+      if (inflight === ctl) inflight = undefined;
+    }
+  }
+
+  const poller: Poller = {
+    start() {
+      if (active) return;
+      active = true;
+      failures = 0;
+      running.add(poller);
+      void tick();
+    },
+    stop() {
+      active = false;
+      running.delete(poller);
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      inflight?.abort();
+      inflight = undefined;
+    },
+    get running() {
+      return active;
+    },
+  };
+  return poller;
 }
 
 /** US-009-AC1: stop every running poller. */
-export function stopAllPollers(): void {}
+export function stopAllPollers(): void {
+  for (const p of [...running]) p.stop();
+}
 
 /** Number of running pollers (tests and diagnostics). */
 export function activePollerCount(): number {
-  return 0;
+  return running.size;
 }

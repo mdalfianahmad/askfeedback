@@ -76,7 +76,95 @@ export interface Api {
   status(signal?: AbortSignal): Promise<StatusResponse>;
 }
 
+function reasonOf(err: unknown, timedOut: boolean, timeoutMs: number): string {
+  if (timedOut) return `no answer in ${Math.round(timeoutMs / 1000)} s`;
+  if (err instanceof Error && err.message) return err.message;
+  return 'no response';
+}
+
+async function readError(res: Response): Promise<ApiError> {
+  let body: unknown = null;
+  try {
+    body = await res.json();
+  } catch {
+    body = null;
+  }
+  const e = (body as { error?: { code?: unknown; message?: unknown; detail?: unknown } } | null)?.error;
+  if (e && typeof e.code === 'string') {
+    return new ApiError(res.status, e.code, typeof e.message === 'string' ? e.message : e.code, e.detail);
+  }
+  return new ApiError(res.status, `HTTP_${res.status}`, `The server answered ${res.status}.`);
+}
+
 export function createApi(opts: ApiOptions): Api {
-  void opts;
-  throw new Error('not implemented');
+  const base = opts.baseUrl.replace(/\/+$/, '');
+  const host = new URL(base).host;
+  const doFetch = opts.fetchImpl ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+  const timeoutMs = opts.timeoutMs ?? REQUEST_TIMEOUT_MS;
+
+  async function request<T>(method: string, path: string, ro: RequestOptions = {}): Promise<{ status: number; body: T }> {
+    const auth = ro.auth ?? 'stored';
+    const headers: Record<string, string> = {};
+    let payload: string | undefined;
+    if (ro.body !== undefined) {
+      let body = ro.body;
+      if (ro.bodyRoute) {
+        const parsed = requestBodySchemas[ro.bodyRoute].safeParse(ro.body);
+        if (!parsed.success) throw new BodyValidationError(ro.bodyRoute, parsed.error.issues.map((i) => i.message).join('; '));
+        body = parsed.data;
+      }
+      payload = JSON.stringify(body);
+      headers['Content-Type'] = 'application/json';
+    }
+    if (auth === 'stored') {
+      const key = opts.getKey();
+      // Nothing in memory: the same answer the relay would give, without sending the request.
+      if (!key) throw new ApiError(401, 'KEY_INVALID', 'No workspace key on this computer.');
+      headers.Authorization = `Bearer ${key}`;
+    } else if (auth !== 'none') {
+      headers.Authorization = `Bearer ${auth.key}`;
+    }
+
+    const ctl = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ctl.abort();
+    }, timeoutMs);
+    const onOuterAbort = () => ctl.abort();
+    ro.signal?.addEventListener('abort', onOuterAbort);
+    let res: Response;
+    try {
+      res = await doFetch(`${base}${path}`, { method, headers, body: payload, signal: ctl.signal });
+    } catch (err) {
+      throw new NetworkError(reasonOf(err, timedOut, timeoutMs), host);
+    } finally {
+      clearTimeout(timer);
+      ro.signal?.removeEventListener('abort', onOuterAbort);
+    }
+    if (!res.ok) {
+      const err = await readError(res);
+      if (res.status === 401 && auth === 'stored') opts.onUnauthorized(err);
+      throw err;
+    }
+    const text = res.status === 204 ? '' : await res.text();
+    return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
+  }
+
+  return {
+    host,
+    request,
+    async createWorkspace(key) {
+      await request('POST', '/api/workspace', { auth: 'none', body: { key }, bodyRoute: 'POST /api/workspace' });
+    },
+    async verifyKey(key) {
+      await request('GET', '/api/workspace/verify', { auth: { key } });
+    },
+    async rotateKey(newKey) {
+      await request('POST', '/api/workspace/rotate', { body: { newKey }, bodyRoute: 'POST /api/workspace/rotate' });
+    },
+    async status(signal) {
+      return (await request<StatusResponse>('GET', '/api/status', { signal })).body;
+    },
+  };
 }
