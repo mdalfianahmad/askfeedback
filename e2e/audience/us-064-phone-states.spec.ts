@@ -70,13 +70,15 @@ export const STATES: State[] = [
 ];
 
 /** A clean slate between states in one test: no leftover routes, drafts or thank-you memory. */
-async function reset(page: Page) {
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
-  await page.goto('/x/reset');
-  await page.evaluate(() => {
+async function reset(page: Page): Promise<Page> {
+  const fresh = await page.context().newPage();
+  await page.close();
+  await fresh.goto('/x/reset');
+  await fresh.evaluate(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
   });
+  return fresh;
 }
 
 declare global {
@@ -116,30 +118,32 @@ test.describe('US-064 phone pages on real phones and sizes', () => {
   test('US-064-AC3: every request on every state goes to the relay host, and the fonts are self-hosted files', async ({ page }) => {
     const hosts = new Set<string>();
     const urls: string[] = [];
-    page.on('request', (r) => {
+    page.context().on('request', (r) => {
       if (r.url().startsWith('data:') || r.url().startsWith('blob:')) return;
       hosts.add(new URL(r.url()).host);
       urls.push(r.url());
     });
+    let current = page;
     for (const state of STATES) {
-      await reset(page);
-      await state.open(page);
+      current = await reset(current);
+      await state.open(current);
     }
-    await reset(page);
-    await page.goto(`/c/${CLASS_CODE}`);
-    await page.getByRole('heading', { name: CLASS_NAME }).waitFor();
-    await page.evaluate(() => document.fonts.ready);
+    current = await reset(current);
+    await current.goto(`/c/${CLASS_CODE}`);
+    await current.getByRole('heading', { name: CLASS_NAME }).waitFor();
+    await current.evaluate(() => document.fonts.ready);
     expect([...hosts]).toEqual(['localhost:8787']);
     expect(urls.some((u) => u.endsWith('.woff2'))).toBe(true);
     expect(urls.filter((u) => /fonts\.(googleapis|gstatic)\.com/.test(u))).toEqual([]);
   });
 
   test('US-064-AC7: <html lang="en"> and the title names the class or the event', async ({ page }) => {
+    let current = page;
     for (const state of STATES) {
-      await reset(page);
-      await state.open(page);
-      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-      await expect(page, state.name).toHaveTitle(state.title);
+      current = await reset(current);
+      await state.open(current);
+      await expect(current.locator('html')).toHaveAttribute('lang', 'en');
+      await expect(current, state.name).toHaveTitle(state.title);
     }
   });
 
