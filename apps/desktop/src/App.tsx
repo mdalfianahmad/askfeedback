@@ -1,27 +1,32 @@
-import { useEffect, useState } from 'react';
-import { appVersion } from './native/app.ts';
+// App shell: session (key in memory, global 401) and the screen router.
+import { Connect } from './screens/Connect.tsx';
+import { Home } from './screens/Home.tsx';
+import { Placeholder } from './screens/Placeholder.tsx';
+import { Settings } from './screens/Settings.tsx';
+import { SessionProvider, useSession } from './session/Session.tsx';
 
-// Placeholder screen. Feature screens (Connect, Home, Live) arrive in later sessions.
+function Screen() {
+  const { route } = useSession();
+  switch (route.name) {
+    case 'loading':
+      return <div className="page" aria-busy="true" />;
+    case 'connect':
+      return <Connect />;
+    case 'home':
+      return <Home />;
+    case 'settings':
+      return <Settings />;
+    case 'class':
+    case 'builder':
+    case 'event':
+      return <Placeholder route={route} />;
+  }
+}
+
 export function App() {
-  const [version, setVersion] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    appVersion()
-      .then((v) => live && setVersion(v))
-      .catch(() => live && setVersion(null));
-    return () => {
-      live = false;
-    };
-  }, []);
-
   return (
-    <main className="placeholder">
-      <h1>Ask &amp; Feedback</h1>
-      <p className="lede">Your classes and events will appear here.</p>
-      <p className="version" data-testid="app-version">
-        {version ? `Version ${version}` : ' '}
-      </p>
-    </main>
+    <SessionProvider>
+      <Screen />
+    </SessionProvider>
   );
 }
