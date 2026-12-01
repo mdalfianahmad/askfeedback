@@ -1,0 +1,10 @@
+# Development values for `wrangler dev`. `npm run dev:relay` copies this to .dev.vars when that file is missing.
+# Names only for secrets: leave them empty here. Never put a real secret in this file.
+ENVIRONMENT=development
+GOOGLE_DRIVER=fake
+PUBLIC_BASE_URL=http://localhost:8787
+DRIVE_FOLDER_NAME=Ask & Feedback
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REFRESH_TOKEN=
+RATE_SALT=dev-only-salt
