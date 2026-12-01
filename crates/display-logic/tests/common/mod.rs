@@ -71,7 +71,10 @@ impl FakeWindow {
     }
 
     pub fn monitor_at(&self, x: f64, y: f64) -> Option<Monitor> {
-        self.monitors.iter().find(|m| m.rect.contains(x, y)).cloned()
+        self.monitors
+            .iter()
+            .find(|m| m.rect.contains(x, y))
+            .cloned()
     }
 
     fn land(&mut self, mode: Mode, target: Rect) -> Result<(), String> {
@@ -82,7 +85,9 @@ impl FakeWindow {
             Mode::Errors => return Err("not supported".into()),
             Mode::Works => self.window = target,
             Mode::WrongMonitor => self.window = self.monitors[0].rect,
-            Mode::Offset(dx) => self.window = Rect::new(target.x + dx, target.y, target.width, target.height),
+            Mode::Offset(dx) => {
+                self.window = Rect::new(target.x + dx, target.y, target.width, target.height)
+            }
             Mode::Slow(n) => self.pending = Some((target, n)),
         }
         Ok(())
@@ -99,7 +104,10 @@ impl FakeWindow {
 impl WindowDriver for FakeWindow {
     fn set_fullscreen_on_monitor(&mut self, x: f64, y: f64) -> Result<(), String> {
         self.calls.push(format!("fullscreen_on_monitor({x},{y})"));
-        let target = self.monitor_at(x, y).map(|m| m.rect).ok_or("no monitor at point")?;
+        let target = self
+            .monitor_at(x, y)
+            .map(|m| m.rect)
+            .ok_or("no monitor at point")?;
         let r = self.land(self.a, target);
         self.fullscreen = r.is_ok();
         r
@@ -116,7 +124,10 @@ impl WindowDriver for FakeWindow {
         self.calls.push(format!("simple_fullscreen({on})"));
         if on {
             let (cx, cy) = self.window.centre();
-            let target = self.monitor_at(cx, cy).map(|m| m.rect).ok_or("window off-screen")?;
+            let target = self
+                .monitor_at(cx, cy)
+                .map(|m| m.rect)
+                .ok_or("window off-screen")?;
             let r = self.land(self.b, target);
             self.simple = r.is_ok();
             r
@@ -189,7 +200,10 @@ impl WindowDriver for FakeWindow {
             }
         }
         let (cx, cy) = self.window.centre();
-        Ok(ReadBack { monitor: self.monitor_at(cx, cy), window: self.window })
+        Ok(ReadBack {
+            monitor: self.monitor_at(cx, cy),
+            window: self.window,
+        })
     }
     fn wait(&mut self, ms: u64) {
         self.waited_ms += ms;

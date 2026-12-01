@@ -8,8 +8,9 @@ mod target;
 
 pub use geometry::{Monitor, Rect};
 pub use strategy::{
-    enter_fullscreen, log_line, matches_target, strategy_order, Attempt, Outcome, Platform, ReadBack, RunReport,
-    Strategy, WindowDriver, READ_BACK_TOLERANCE_PX, SETTLE_POLLS, SETTLE_WAIT_MS,
+    enter_fullscreen, log_line, logical_qr_size, matches_target, strategy_order, Attempt, Outcome,
+    Platform, ReadBack, RunReport, Strategy, WindowDriver, READ_BACK_TOLERANCE_PX, SETTLE_POLLS,
+    SETTLE_WAIT_MS,
 };
 pub use target::{choose_target, find_monitor};
 

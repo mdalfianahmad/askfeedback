@@ -11,7 +11,12 @@ pub struct Rect {
 
 impl Rect {
     pub const fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
-        Self { x, y, width, height }
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 
     /// Physical area in pixels.
@@ -46,6 +51,10 @@ pub struct Monitor {
 
 impl Monitor {
     pub fn new(name: &str, rect: Rect, scale: f64) -> Self {
-        Self { name: name.to_string(), rect, scale }
+        Self {
+            name: name.to_string(),
+            rect,
+            scale,
+        }
     }
 }
