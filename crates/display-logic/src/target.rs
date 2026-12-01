@@ -7,7 +7,8 @@ use crate::geometry::Monitor;
 /// out-of-range indices count as unknown.
 ///
 /// Rule: a monitor other than `main`; prefer `qr` if it is not `main`; otherwise the largest by
-/// physical area, ties to the lowest index.
+/// physical area, ties to the lowest index. With no other monitor (one screen, or mirrored mode,
+/// which the OS reports as one), the QR window's own monitor, else the largest (US-036-AC1).
 pub fn choose_target(
     monitors: &[Monitor],
     main: Option<usize>,
@@ -21,6 +22,8 @@ pub fn choose_target(
         }
     }
     largest(monitors, |i| Some(i) != main)
+        .or(qr)
+        .or_else(|| largest(monitors, |_| true))
 }
 
 fn largest(monitors: &[Monitor], keep: impl Fn(usize) -> bool) -> Option<usize> {
