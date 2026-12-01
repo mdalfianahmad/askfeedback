@@ -60,3 +60,18 @@ export function checkAnswers(questions: readonly FormQuestionData[], answers: Re
   }
   return { ok: true, answers: out };
 }
+
+/**
+ * US-057: ids of required questions with no answer, in form order. Whitespace-only text counts as
+ * unanswered (SC-7 cleaning); a checkbox question needs at least one tick.
+ */
+export function missingRequiredIds(questions: readonly FormQuestionData[], answers: Readonly<Record<string, AnswerValue | undefined>>): string[] {
+  return questions
+    .filter((q) => {
+      if (!q.required) return false;
+      const a = answers[q.id];
+      if (q.type === 'checkboxes') return !Array.isArray(a) || a.length === 0;
+      return typeof a !== 'string' || cleanText(a) === '';
+    })
+    .map((q) => q.id);
+}
