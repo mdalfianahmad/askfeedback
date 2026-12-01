@@ -88,7 +88,7 @@ declare global {
 test.describe('US-064 phone pages on real phones and sizes', () => {
   for (const size of SIZES) {
     for (const state of STATES) {
-      test(`US-064-AC1 AC2 AC4 AC6: ${state.name} at ${size.name}: no sideways scroll, 44 px targets, no "Preview:", axe clean`, async ({ page }) => {
+      test(`US-064-AC1 US-064-AC2 US-064-AC4 US-064-AC6: ${state.name} at ${size.name}: no sideways scroll, 44 px targets, no "Preview:", axe clean`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await state.open(page);
         // AC1: nothing wider than the screen
