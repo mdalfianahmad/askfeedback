@@ -104,8 +104,9 @@ fn us035_ac1_never_returns_main_when_another_monitor_exists_even_with_unknown_or
 
 /// @covers US-035-AC2
 #[test]
-fn us035_ac2_strategy_order_is_a_b_c_on_macos_and_a_c_elsewhere() {
-    assert_eq!(strategy_order(Platform::MacOs), vec![A, B, C]);
+fn us035_ac2_strategy_order_is_b_c_on_macos_and_a_c_elsewhere() {
+    // (a) on macOS is tao Borderless = native-Spaces fullscreen, banned by the S1 non-negotiable (owner decision 2026-12-01)
+    assert_eq!(strategy_order(Platform::MacOs), vec![B, C]);
     assert_eq!(strategy_order(Platform::Windows), vec![A, C]);
     assert_eq!(strategy_order(Platform::Linux), vec![A, C]);
     assert_eq!((A.code(), B.code(), C.code()), ("a", "b", "c"));
@@ -115,7 +116,7 @@ fn us035_ac2_strategy_order_is_a_b_c_on_macos_and_a_c_elsewhere() {
 #[test]
 fn us035_ac2_strategy_a_calls_fullscreen_on_monitor_at_the_targets_centre_and_is_accepted() {
     let mut w = FakeWindow::new(vec![laptop(), projector()]);
-    let report = enter_fullscreen(&mut w, &projector(), &strategy_order(Platform::MacOs));
+    let report = enter_fullscreen(&mut w, &projector(), &[A, B, C]);
     assert_eq!(report.outcome, Outcome::Fullscreen { strategy: A });
     assert!(
         w.calls
@@ -136,7 +137,7 @@ fn us035_ac2_a_call_that_returned_ok_but_reads_back_wrong_is_a_failure_and_b_run
         Mode::Works,
         Mode::Works,
     );
-    let report = enter_fullscreen(&mut w, &projector(), &strategy_order(Platform::MacOs));
+    let report = enter_fullscreen(&mut w, &projector(), &[A, B, C]);
     assert_eq!(report.outcome, Outcome::Fullscreen { strategy: B });
     assert!(!report.attempts[0].ok);
     assert!(report.attempts[1].ok);
@@ -249,7 +250,7 @@ fn us035_ac2_matches_target_checks_monitor_identity_position_and_size() {
 fn us035_ac2_a_call_that_errors_is_a_failure_and_the_next_strategy_runs() {
     let mut w =
         FakeWindow::new(vec![laptop(), projector()]).modes(Mode::Errors, Mode::Errors, Mode::Works);
-    let r = enter_fullscreen(&mut w, &projector(), &strategy_order(Platform::MacOs));
+    let r = enter_fullscreen(&mut w, &projector(), &[A, B, C]);
     assert_eq!(r.outcome, Outcome::Fullscreen { strategy: C });
     assert_eq!(
         r.attempts.iter().map(|a| a.ok).collect::<Vec<_>>(),
@@ -330,7 +331,7 @@ fn us035_ac3_one_log_line_per_attempt_in_order() {
         Mode::Works,
         Mode::Works,
     );
-    let r = enter_fullscreen(&mut w, &projector(), &strategy_order(Platform::MacOs));
+    let r = enter_fullscreen(&mut w, &projector(), &[A, B, C]);
     assert_eq!(
         r.log,
         vec![
@@ -351,7 +352,7 @@ fn us035_ac5_when_every_strategy_fails_the_window_stays_windowed_on_the_target_a
         Mode::Errors,
         Mode::Offset(10),
     );
-    let r = enter_fullscreen(&mut w, &projector(), &strategy_order(Platform::MacOs));
+    let r = enter_fullscreen(&mut w, &projector(), &[A, B, C]);
     assert_eq!(
         r.outcome,
         Outcome::Windowed {
@@ -401,4 +402,19 @@ fn parse_pair(call: &str) -> (i32, i32) {
     let inner = call.trim_start_matches("position(").trim_end_matches(')');
     let mut it = inner.split(',').map(|s| s.parse::<i32>().unwrap());
     (it.next().unwrap(), it.next().unwrap())
+}
+
+/// @covers US-035-AC2
+#[test]
+fn us035_ac2_on_macos_the_runner_never_uses_native_fullscreen_spaces() {
+    let mut w = FakeWindow::new(vec![laptop(), projector()]);
+    let r = enter_fullscreen(&mut w, &projector(), &strategy_order(Platform::MacOs));
+    assert_eq!(r.outcome, Outcome::Fullscreen { strategy: B });
+    assert!(
+        !w.calls
+            .iter()
+            .any(|c| c.starts_with("fullscreen_on_monitor") || c == "fullscreen(true)"),
+        "{:?}",
+        w.calls
+    );
 }
