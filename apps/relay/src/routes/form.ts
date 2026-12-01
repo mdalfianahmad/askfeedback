@@ -47,7 +47,7 @@ async function putForm(c: Context<AppEnv>): Promise<Response> {
 
   const token = crypto.randomUUID();
   const key = `form.put:${id}`;
-  const owned = `(SELECT value FROM kv WHERE key = '${key.replace(/'/g, "''")}') = ?`;
+  const owned = '(SELECT value FROM kv WHERE key = ?) = ?';
   const results = await runBatch(c.env, [
     db
       .prepare(
@@ -58,15 +58,15 @@ async function putForm(c: Context<AppEnv>): Promise<Response> {
       .bind(id, key, token, version),
     db
       .prepare(`UPDATE items SET form_title = ?, form_description = ?, form_version = form_version + 1, updated_at = ? WHERE id = ? AND ${owned}`)
-      .bind(title, description, now, id, token),
-    db.prepare(`DELETE FROM form_questions WHERE item_id = ? AND ${owned}`).bind(id, token),
+      .bind(title, description, now, id, key, token),
+    db.prepare(`DELETE FROM form_questions WHERE item_id = ? AND ${owned}`).bind(id, key, token),
     ...questions.map((q, position) =>
       db
         .prepare(
           `INSERT INTO form_questions (id, item_id, position, text, type, required, options_json)
            SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${owned}`,
         )
-        .bind(ids[position]!, id, position, q.text, q.type, q.required ? 1 : 0, JSON.stringify(q.options), token),
+        .bind(ids[position]!, id, position, q.text, q.type, q.required ? 1 : 0, JSON.stringify(q.options), key, token),
     ),
   ]);
   if (results[1]!.meta.changes === 1) return c.json({ version: version + 1 });
