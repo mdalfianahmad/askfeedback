@@ -2,13 +2,13 @@
 import { generateItemCode } from '@askfeedback/shared';
 import type { Context } from 'hono';
 import { runBatch } from '../batch.ts';
-import { readBody, validationError } from '../body.ts';
+import { readBody } from '../body.ts';
 import { clockFrom } from '../clock.ts';
 import type { AppEnv } from '../env.ts';
 import { testHooks } from '../env.ts';
 import { MESSAGES, fail } from '../errors.ts';
 import { newId } from '../ids.ts';
-import { cleanItemName, nameKey } from '../names.ts';
+import { nameKey } from '../names.ts';
 import type { HostRoute } from './types.ts';
 
 /** US-013-AC5: one attempt plus up to five retries when a code collides. */
@@ -162,8 +162,8 @@ async function createItem(c: Context<AppEnv>): Promise<Response> {
   const body = await readBody(c, 'POST /api/items');
   if (!body.ok) return body.response;
   const { kind } = body.data;
-  const name = cleanItemName(body.data.name);
-  if (name === null) return validationError(c, 'name');
+  // The shared itemName schema has already cleaned the name and applied the 1-80 rule (US-014-AC1).
+  const name = body.data.name;
 
   const db = c.env.DB;
   const now = clockFrom(c.env).now();
@@ -211,9 +211,8 @@ async function createItem(c: Context<AppEnv>): Promise<Response> {
   throw new Error('item name check kept losing to concurrent writes');
 }
 
-async function rename(c: Context<AppEnv>, row: ItemRow, rawName: string): Promise<Response> {
-  const name = cleanItemName(rawName);
-  if (name === null) return validationError(c, 'name');
+/** `name` comes from the shared itemPatchBody schema, already cleaned and within 1-80 (US-014-AC1). */
+async function rename(c: Context<AppEnv>, row: ItemRow, name: string): Promise<Response> {
   if (name === row.name) return c.json(toApi(row));
   const db = c.env.DB;
   const now = clockFrom(c.env).now();
