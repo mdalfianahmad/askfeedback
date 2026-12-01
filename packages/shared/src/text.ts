@@ -23,3 +23,8 @@ export const ITEM_NAME_MAX = 80;
 export function cleanItemName(input: string): string {
   return cleanText(input).replace(/\n/g, ' ');
 }
+
+/** SC-7 length check on cleaned text: which bound it breaks, or null. */
+export function lengthProblem(_cleaned: string, _min: number, _max: number): { rule: 'min' | 'max'; limit: number } | null {
+  throw new Error('not implemented');
+}
