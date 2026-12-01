@@ -10,12 +10,19 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .manage(display::fullscreen::DisplayState::default())
+        .manage(credentials::CredentialStore::default())
         .invoke_handler(tauri::generate_handler![
             display::commands::qr_open,
             display::commands::qr_fullscreen,
             display::commands::qr_exit_fullscreen,
             display::commands::display_monitors,
             display::commands::display_log,
+            credentials::key_get,
+            credentials::key_set,
+            credentials::key_delete,
+            credentials::key_pending_get,
+            credentials::key_pending_set,
+            credentials::key_pending_delete,
         ])
         .on_window_event(|window, event| {
             // Closing a fullscreen QR window: undo fullscreen first so macOS shows the menu bar

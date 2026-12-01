@@ -25,28 +25,65 @@ fn describe(e: keyring::Error) -> String {
 }
 
 impl CredentialStore {
-    fn with_entry<T>(&self, account: &'static str, f: impl FnOnce(&Entry) -> Result<T, String>) -> Result<T, String> {
-        let _ = (account, &f);
-        Err("not implemented".into())
+    fn with_entry<T>(&self, account: &'static str, f: impl FnOnce(&Entry) -> Result<T, keyring::Error>) -> Result<T, String> {
+        let mut entries = self.entries.lock().map_err(|_| "credential store lock poisoned".to_string())?;
+        if !entries.contains_key(account) {
+            entries.insert(account, Entry::new(SERVICE, account).map_err(describe)?);
+        }
+        f(&entries[account]).map_err(describe)
     }
 
     pub fn get(&self, account: &'static str) -> Result<Option<String>, String> {
-        self.with_entry(account, |_| Ok(None))
+        self.with_entry(account, |e| match e.get_password() {
+            Ok(v) => Ok(Some(v)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(err) => Err(err),
+        })
     }
 
     pub fn set(&self, account: &'static str, value: &str) -> Result<(), String> {
-        let _ = value;
-        self.with_entry(account, |_| Ok(()))
+        self.with_entry(account, |e| e.set_password(value))
     }
 
+    /// Deleting a missing entry is not an error.
     pub fn delete(&self, account: &'static str) -> Result<(), String> {
-        self.with_entry(account, |_| Ok(()))
+        self.with_entry(account, |e| match e.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(err) => Err(err),
+        })
     }
 }
 
-#[allow(dead_code)]
-fn unused(e: keyring::Error) -> String {
-    describe(e)
+// Thin commands (TESTING.md section 6). JS wrappers: src/native/credentials.ts.
+
+#[tauri::command]
+pub fn key_get(store: tauri::State<'_, CredentialStore>) -> Result<Option<String>, String> {
+    store.get(ACCOUNT)
+}
+
+#[tauri::command]
+pub fn key_set(store: tauri::State<'_, CredentialStore>, key: String) -> Result<(), String> {
+    store.set(ACCOUNT, &key)
+}
+
+#[tauri::command]
+pub fn key_delete(store: tauri::State<'_, CredentialStore>) -> Result<(), String> {
+    store.delete(ACCOUNT)
+}
+
+#[tauri::command]
+pub fn key_pending_get(store: tauri::State<'_, CredentialStore>) -> Result<Option<String>, String> {
+    store.get(PENDING_ACCOUNT)
+}
+
+#[tauri::command]
+pub fn key_pending_set(store: tauri::State<'_, CredentialStore>, key: String) -> Result<(), String> {
+    store.set(PENDING_ACCOUNT, &key)
+}
+
+#[tauri::command]
+pub fn key_pending_delete(store: tauri::State<'_, CredentialStore>) -> Result<(), String> {
+    store.delete(PENDING_ACCOUNT)
 }
 
 #[cfg(test)]
