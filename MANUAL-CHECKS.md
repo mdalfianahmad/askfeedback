@@ -31,6 +31,22 @@ How to record a result: add a row to **Results** below. `python3 scripts/coverag
 | US-084-AC4 | Per release: install the built app and run Connect, Home, class Start, QR fullscreen and Stop | Owner on Mac, volunteer on Windows; results in MANUAL-CHECKS.md |
 | US-093-AC5 | The owner runs the Release workflow from the Actions tab with version 0.1.0, it finishes green, and the draft release holds the `.dmg`, the `-setup.exe`, the `.app.tar.gz`, their `.sig` files and `latest.json` | Owner, end of S10 |
 
+## How to run the S1 TV checks (macOS)
+
+Written from S1's handover (PR #3). On a Mac, the app tries fullscreen strategy (b) then (c); strategy (a) is skipped there by owner decision, so log lines show `strategy=b` or `strategy=c`.
+
+**Get the app.** GitHub › Actions › **Test build** › **Run workflow** (about 25 minutes). Download the `askfeedback-macos-test` artifact, unzip, right-click the app › **Open**. In the app, click **Display diagnostics** (bottom right). It shows a monitors table and the fullscreen log.
+
+1. **US-035-AC6.** Plug in the HDMI TV or projector (extended, not mirrored). System Settings › Desktop & Dock › "Displays have separate Spaces" **on**, log out and back in. Check the monitors table lists both displays. Press **Open class QR**, then **Fullscreen** in the QR window. Expect: the QR fills the TV and the main window still works on the laptop. Read the newest log line `fullscreen strategy=<b|c> result=ok monitor=<TV name> size=WxH scale=…`; WxH must equal the TV's size in the table. Note any `mismatch` lines above it. Repeat with the setting **off**.
+2. **US-035-AC7.** System Settings › Displays › TV: choose a different scale from the laptop; check the table shows different scales. Fullscreen again. Expect no offset and no strip at the edges; log line `result=ok monitor=<TV>` with size equal to the table.
+3. **US-036-AC3.** Displays › Mirror; the table shows one monitor. Fullscreen covers the shared picture, and Esc returns to the window. Log line `result=ok monitor=<that display>`.
+4. **US-037-AC5.** While fullscreen on the TV, press Cmd+W on the QR window. Expect the menu bar and Dock to come back on the laptop. Note the strategy letter from the last `result=ok` line.
+5. **US-038-AC3.** While fullscreen, pull the HDMI cable. Expect: within 4 seconds the QR window is back on the laptop at 560×800, centred, and the app stays usable. Exit is not logged; watch the "QR fullscreen on … · Exit" chip on the diagnostics screen, which disappears when the exit happens.
+
+Known issue, fixed later in S8: double-clicking **Fullscreen** quickly can start two runs at once. Click once and wait.
+
+Record each result as a row below. If no strategy fills the TV, stop: S8 waits for a follow-up to S1.
+
 ## Results
 
 Format: `| ID | who | device and OS version | PASS or FAIL | YYYY-MM-DD |` (add notes under the table).
