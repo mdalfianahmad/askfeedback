@@ -83,7 +83,7 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
             <button type="button" className="q-link q-delete" onClick={onDelete}>
               Delete
             </button>
-            <button type="button" role="switch" aria-checked={q.required} className="q-switch">
+            <button type="button" role="switch" aria-checked={q.required} className="q-switch" onClick={() => onChange((x) => ({ ...x, required: !x.required }))}>
               Required
               <span className="q-track" style={{ background: q.required ? '#146B3A' : '#B8A98F', justifyContent: q.required ? 'flex-end' : 'flex-start' }}>
                 <span className="q-knob" />
