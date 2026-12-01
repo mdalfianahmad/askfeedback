@@ -59,6 +59,19 @@ export function relay(state: RelayState): FetchHandler {
       const found = all.find((i) => i.id === one[1]);
       if (!found) return { status: 404, body: errorBody('NOT_FOUND', 'That class or event was not found.') };
       if (req.method === 'GET') return { status: 200, body: found };
+      if (req.method === 'DELETE') {
+        state.items = state.items.filter((i) => i.id !== found.id);
+        state.archived = state.archived.filter((i) => i.id !== found.id);
+        return { status: 204 };
+      }
+      if (req.method === 'PATCH') {
+        const patch = req.body as { name?: string; archived?: boolean };
+        const next = { ...found, ...patch };
+        state.items = state.items.filter((i) => i.id !== found.id);
+        state.archived = state.archived.filter((i) => i.id !== found.id);
+        (next.archived ? state.archived : state.items).push(next);
+        return { status: 200, body: next };
+      }
       return { status: 200, body: found };
     }
     return { status: 200, body: { ok: true } };
