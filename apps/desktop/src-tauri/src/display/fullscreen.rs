@@ -134,6 +134,7 @@ pub fn enter<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<FullscreenRe
                     label.to_string(),
                     Active {
                         strategy,
+                        monitor_name: target.name.clone(),
                         prior: report.prior,
                         watch,
                     },
