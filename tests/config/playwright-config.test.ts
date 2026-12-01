@@ -39,3 +39,21 @@ describe('Playwright suites', () => {
     expect(pkg.scripts['test:e2e:audience']).toMatch(/^npm run build:audience && playwright test --config e2e\/audience/);
   });
 });
+
+describe('desktop Playwright suite', () => {
+  it('US-084-AC1: desktop suite runs WebKit and Chromium projects', async () => {
+    const cfg = (await import('../../e2e/desktop/playwright.config.ts')).default as Config;
+    const engines = cfg.projects.map(engine).sort();
+    expect(engines).toEqual(['chromium', 'webkit']);
+  });
+
+  it('US-084-AC1: desktop suite runs against vite preview of the production build', async () => {
+    const cfg = (await import('../../e2e/desktop/playwright.config.ts')).default as Config;
+    expect(cfg.webServer.command).toMatch(/vite preview|npm run preview/);
+    expect(cfg.webServer.command).not.toMatch(/\bvite\s*$|npm run dev/);
+    expect(cfg.webServer.url).toContain('4173');
+    expect(cfg.webServer.reuseExistingServer).toBe(false);
+    const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8'));
+    expect(pkg.scripts['test:e2e:desktop']).toMatch(/^npm run build:desktop && playwright test --config e2e\/desktop/);
+  });
+});
