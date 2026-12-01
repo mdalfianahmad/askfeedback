@@ -1,0 +1,26 @@
+{
+  "name": "@askfeedback/audience",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "browserslist": [
+    "ios_saf >= 15.0",
+    "and_chr >= 109",
+    "chrome >= 109"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@askfeedback/shared": "0.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "vite": "8.4.0"
+  }
+}

@@ -1,0 +1,16 @@
+//! Tauri shell. Commands stay thin; logic lives in `display-logic`.
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .run(tauri::generate_context!())
+        .expect("error while running Ask & Feedback");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn links_display_logic() {
+        assert_eq!(display_logic::version(), "0.1.0");
+    }
+}

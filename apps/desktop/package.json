@@ -1,0 +1,38 @@
+{
+  "name": "@askfeedback/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "browserslist": [
+    "safari >= 15.0",
+    "edge >= 120"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run --reporter=dot",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "tauri": "tauri",
+    "tauri:build": "node csp.mjs --write-overlay && tauri build --config src-tauri/gen/tauri.csp.json"
+  },
+  "dependencies": {
+    "@askfeedback/shared": "0.1.0",
+    "@fontsource/dm-sans": "5.3.0",
+    "@fontsource/libre-baskerville": "5.3.0",
+    "@tauri-apps/api": "2.13.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "jsdom": "31.0.1",
+    "vite": "8.4.0",
+    "vitest": "4.1.12"
+  }
+}

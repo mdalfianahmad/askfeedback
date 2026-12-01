@@ -1,0 +1,27 @@
+/* Tokens from design/README.md */
+:root {
+  --maroon: #6b0a0c;
+  --forest: #146b3a;
+  --brick: #792619;
+  --cream: #f1eade;
+  --ink: #2c2926;
+  --muted: #645c53;
+  --border: #ddd0bb;
+  --rule: #b8a98f;
+  --card: #fbf8f3;
+  --font-body: 'DM Sans', sans-serif;
+  --font-display: 'Libre Baskerville', serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+.placeholder { padding: 48px 56px; }
+.placeholder h1 { font-family: var(--font-display); color: var(--maroon); font-size: 40px; font-weight: 700; margin: 0 0 12px; }
+.lede { color: var(--muted); font-size: 17px; margin: 0 0 24px; }
+.version { color: var(--muted); font-size: 13px; }

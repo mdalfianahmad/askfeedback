@@ -6,7 +6,10 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 
 | Session | Branch | PR | Checksum in the PR | Open items carried |
 |---|---|---|---|---|
+| S0 | s00-scaffold | (this PR) | 18/387 automated criteria covered, 369 uncovered; 0/22 manual checks recorded | US-092-AC6 (used-by half) |
 
 ## Open items
+
+- US-092-AC6 (used-by half): S0 checked structurally only; S3, S5 and S6 must each import the shared schema in their request path and test it.
 
 ## Accepted in writing (will not be closed)

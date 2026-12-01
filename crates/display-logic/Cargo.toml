@@ -1,0 +1,8 @@
+[package]
+name = "display-logic"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Pure display logic for Ask & Feedback (no Tauri dependency)."
+
+[dependencies]

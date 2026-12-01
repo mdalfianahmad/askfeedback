@@ -1,0 +1,17 @@
+:root {
+  --maroon: #6b0a0c;
+  --cream: #f1eade;
+  --ink: #2c2926;
+  --muted: #645c53;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.shell { padding: 32px 20px; }
+.eyebrow { color: var(--muted); font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; margin: 0 0 8px; }
+h1 { color: var(--maroon); font-size: 28px; margin: 0; }
