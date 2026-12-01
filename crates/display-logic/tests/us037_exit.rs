@@ -4,7 +4,8 @@ mod common;
 
 use common::{laptop, projector, FakeWindow};
 use display_logic::{
-    enter_fullscreen, exit_rect, leave_fullscreen, strategy_order, Monitor, Outcome, Platform, Rect, Strategy,
+    enter_fullscreen, exit_rect, leave_fullscreen, strategy_order, Monitor, Outcome, Platform,
+    Rect, Strategy,
 };
 
 /// @covers US-037-AC4
@@ -40,7 +41,10 @@ fn us037_ac4_a_monitor_with_the_same_name_but_new_bounds_counts_as_gone() {
     let prior = Rect::new(3000, 120, 560, 800);
     let moved = Monitor::new("Projector", Rect::new(-1920, 0, 1920, 1080), 1.0);
     let ms = vec![laptop(), moved];
-    assert_eq!(exit_rect(prior, Some(&projector()), &ms, Some(0)), Rect::new(880, 100, 1120, 1600));
+    assert_eq!(
+        exit_rect(prior, Some(&projector()), &ms, Some(0)),
+        Rect::new(880, 100, 1120, 1600)
+    );
 }
 
 /// @covers US-037-AC4
@@ -48,9 +52,15 @@ fn us037_ac4_a_monitor_with_the_same_name_but_new_bounds_counts_as_gone() {
 fn us037_ac4_unknown_main_monitor_or_prior_monitor_falls_back_safely() {
     let prior = Rect::new(3000, 120, 560, 800);
     // main unknown: the first monitor
-    assert_eq!(exit_rect(prior, Some(&projector()), &[laptop()], None), Rect::new(880, 100, 1120, 1600));
+    assert_eq!(
+        exit_rect(prior, Some(&projector()), &[laptop()], None),
+        Rect::new(880, 100, 1120, 1600)
+    );
     // prior monitor unknown: treat as gone
-    assert_eq!(exit_rect(prior, None, &[laptop()], Some(0)), Rect::new(880, 100, 1120, 1600));
+    assert_eq!(
+        exit_rect(prior, None, &[laptop()], Some(0)),
+        Rect::new(880, 100, 1120, 1600)
+    );
     // no monitors reported at all: leave the window where it was
     assert_eq!(exit_rect(prior, Some(&projector()), &[], Some(0)), prior);
 }
@@ -64,7 +74,9 @@ fn us037_ac4_leave_fullscreen_undoes_the_strategy_and_restores_the_window() {
     ] {
         let mut w = FakeWindow::new(vec![laptop(), projector()]).modes(a, common::Mode::Works, c);
         let r = enter_fullscreen(&mut w, &projector(), &strategy_order(platform));
-        let Outcome::Fullscreen { strategy } = r.outcome else { panic!("not fullscreen") };
+        let Outcome::Fullscreen { strategy } = r.outcome else {
+            panic!("not fullscreen")
+        };
         let prior = r.prior.expect("prior").window;
         let back = exit_rect(prior, Some(&laptop()), &w.monitors.clone(), Some(0));
         leave_fullscreen(&mut w, strategy, back);
