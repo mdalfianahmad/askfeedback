@@ -101,7 +101,8 @@ describe('Settings › Rotate key', () => {
     const order = h.log
       .filter((e) => (e.kind === 'ipc' && e.cmd.startsWith('key_')) || (e.kind === 'fetch' && e.path === '/api/workspace/rotate'))
       .map((e) => (e.kind === 'ipc' ? e.cmd : `fetch ${e.path}`));
-    expect(order).toEqual(['key_get', 'key_pending_set', 'fetch /api/workspace/rotate', 'key_set', 'key_pending_delete']);
+    // key_get and key_pending_get are the launch reads (US-087-AC3 and the leftover-rotation check).
+    expect(order).toEqual(['key_get', 'key_pending_get', 'key_pending_set', 'fetch /api/workspace/rotate', 'key_set', 'key_pending_delete']);
     const rotate = h.requests().find((r) => r.path === '/api/workspace/rotate')!;
     const newKey = (rotate.body as { newKey: string }).newKey;
     expect(rotate.auth).toBe(`Bearer ${FIXTURE_KEY}`);
