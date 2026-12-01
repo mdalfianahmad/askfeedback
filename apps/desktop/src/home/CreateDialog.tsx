@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.ts';
 import { createItem } from '../items/itemsApi.ts';
 import type { ItemSummary } from '../items/types.ts';
+import { useConnectivity } from '../banners/Connectivity.tsx';
 import { useSession } from '../session/Session.tsx';
 import { errorText } from '../session/Session.tsx';
 
@@ -22,6 +23,7 @@ export interface CreateDialogProps {
 
 export function CreateDialog({ onCreated, onClose }: CreateDialogProps) {
   const { api } = useSession();
+  const { needsServer } = useConnectivity();
   const [kind, setKind] = useState<ItemKind>('class');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -96,7 +98,7 @@ export function CreateDialog({ onCreated, onClose }: CreateDialogProps) {
           <button type="button" className="btn-outline" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="button" className="btn-primary" disabled={busy || trimmed === ''} onClick={() => void submit()}>
+          <button type="button" className="btn-primary" disabled={busy || trimmed === '' || !!needsServer} title={needsServer} onClick={() => void submit()}>
             Create
           </button>
         </div>

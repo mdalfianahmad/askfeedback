@@ -4,6 +4,9 @@ import { ITEM_NAME_MAX, cleanItemName, textLength } from '@askfeedback/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
+import { useConnectivity } from '../banners/Connectivity.tsx';
+import { SHEET_MISSING } from '../banners/copy.ts';
+import { Banner } from '../banners/Banner.tsx';
 import { clampName } from '../home/CreateDialog.tsx';
 import { forgetItem } from '../home/cache.ts';
 import { errorText, useSession } from '../session/Session.tsx';
@@ -24,6 +27,7 @@ type Confirm = 'archive' | 'delete' | null;
 
 export function ItemHeader({ item, title, onRenamed }: ItemHeaderProps) {
   const { navigate, api } = useSession();
+  const { needsServer } = useConnectivity();
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState('');
@@ -148,7 +152,8 @@ export function ItemHeader({ item, title, onRenamed }: ItemHeaderProps) {
               <button
                 type="button"
                 role="menuitem"
-                disabled={busy}
+                disabled={busy || !!needsServer}
+                title={needsServer}
                 onClick={() => {
                   setMenuOpen(false);
                   setError(null);
@@ -161,7 +166,8 @@ export function ItemHeader({ item, title, onRenamed }: ItemHeaderProps) {
               <button
                 type="button"
                 role="menuitem"
-                disabled={open || busy}
+                disabled={open || busy || !!needsServer}
+                title={needsServer}
                 onClick={() => {
                   setMenuOpen(false);
                   setConfirm('archive');
@@ -174,7 +180,8 @@ export function ItemHeader({ item, title, onRenamed }: ItemHeaderProps) {
                 type="button"
                 role="menuitem"
                 className="danger-text"
-                disabled={busy}
+                disabled={busy || !!needsServer}
+                title={needsServer}
                 onClick={() => {
                   setMenuOpen(false);
                   setConfirm('delete');
@@ -186,6 +193,11 @@ export function ItemHeader({ item, title, onRenamed }: ItemHeaderProps) {
           ) : null}
         </div>
       </div>
+      {item?.spreadsheetState === 'missing' ? (
+        <div className="sheet-missing">
+          <Banner variant="amber">{SHEET_MISSING}</Banner>
+        </div>
+      ) : null}
       {error ? (
         <div role="alert" className="hint-bad">
           {error}

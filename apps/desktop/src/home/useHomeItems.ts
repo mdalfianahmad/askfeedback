@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePoller } from '../api/usePoller.ts';
 import type { ItemList, ItemSummary } from '../items/types.ts';
 import { listItems } from '../items/itemsApi.ts';
+import { googleFromStatus, useConnectivity, useReportPoll } from '../banners/Connectivity.tsx';
 import { useSession } from '../session/Session.tsx';
 import { loadHome, saveHome, type CachedItem } from './cache.ts';
 
@@ -29,6 +30,7 @@ export interface HomeItems {
 
 export function useHomeItems(): HomeItems {
   const { api } = useSession();
+  const { reportGoogle } = useConnectivity();
   const cached = useMemo(() => loadHome(), []);
   const [showArchived, setShowArchived] = useState(false);
   const showRef = useRef(false);
@@ -37,8 +39,15 @@ export function useHomeItems(): HomeItems {
     const list = await listItems(api, signal);
     const archived = showRef.current ? (await listItems(api, signal, true)).items : null;
     saveHome(list);
+    // The Google banner follows /api/status; a failed status call is not a failed Home poll.
+    try {
+      reportGoogle(googleFromStatus(await api.status(signal)));
+    } catch {
+      // keep the last known Google state
+    }
     return { list, archived };
   }, HOME_INTERVAL_MS);
+  useReportPoll(poll);
   const [local, setLocal] = useState<{ list: ItemList; archived: ItemSummary[] | null } | null>(null);
   useEffect(() => {
     if (poll.data) setLocal({ list: poll.data.list, archived: poll.data.archived });

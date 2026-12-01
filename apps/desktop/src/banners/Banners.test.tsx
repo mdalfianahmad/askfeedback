@@ -57,7 +57,7 @@ describe('US-077 relay unreachable', () => {
 
   it('US-077-AC2: on an item screen Rename, Archive and Delete are disabled with the text', async () => {
     const state = relayState();
-    const { h: _h } = await homeThenDown(state);
+    await homeThenDown(state);
     fireEvent.click(within(screen.getByText('Business Law, Thursday').closest('[data-testid="item-card"]') as HTMLElement).getByRole('button', { name: /^Open/ }));
     await screen.findByRole('heading', { name: 'Business Law, Thursday' });
     await waitFor(() => expect((screen.getByRole('button', { name: 'More' }) as HTMLButtonElement).disabled).toBe(false));

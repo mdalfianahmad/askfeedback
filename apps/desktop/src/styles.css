@@ -135,3 +135,16 @@ input.key.bad { border: 2px solid var(--brick); }
 .menu button:disabled { color: var(--muted); }
 .menu .danger-text { color: var(--brick); }
 .menu-hint { font-size: 13px; color: var(--muted); }
+
+/* Banners (US-077, US-078) */
+.banner-bar { display: flex; flex-direction: column; gap: 8px; padding: 12px 56px 0; max-width: 1312px; margin: 0 auto; }
+.banner { border-radius: 8px; padding: 12px 16px; font-size: 15px; line-height: 1.5; border: 1px solid; }
+.banner-brick { background: #f6e4df; border-color: var(--brick); color: #5a1c11; }
+.banner-amber { background: #fff4d6; border-color: #b7791f; color: #5c3b00; }
+.banner-main { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+.banner-details { border: 0; background: none; padding: 0; font-size: 14px; font-weight: 500; color: inherit; text-decoration: underline; }
+.banner-technical { margin-top: 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.status-list { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0; font-size: 15px; }
+.status-list dt { color: var(--muted); }
+.status-list dd { margin: 0; font-weight: 500; }
+.sheet-missing { margin-top: 4px; }

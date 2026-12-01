@@ -1,6 +1,7 @@
 // B1 Home: header, filter pills, cards, empty states, Show archived, Settings button.
 import { useEffect, useState } from 'react';
 import { appVersion } from '../native/app.ts';
+import { useConnectivity } from '../banners/Connectivity.tsx';
 import { useSession } from '../session/Session.tsx';
 import { archiveItem } from '../items/itemsApi.ts';
 import type { ItemSummary } from '../items/types.ts';
@@ -36,6 +37,7 @@ export function routeForItem(i: { id: string; kind: 'class' | 'event'; status: '
 export function Home() {
   const { navigate, api } = useSession();
   const home = useHomeItems();
+  const { needsServer } = useConnectivity();
   const [filter, setFilter] = useState<Filter>('all');
   const [creating, setCreating] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
@@ -72,7 +74,7 @@ export function Home() {
             </h1>
           </div>
           <div className="home-actions">
-            <button type="button" className="btn-primary big new-btn" onClick={() => setCreating(true)}>
+            <button type="button" className="btn-primary big new-btn" disabled={!!needsServer} title={needsServer} onClick={() => setCreating(true)}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
               </svg>

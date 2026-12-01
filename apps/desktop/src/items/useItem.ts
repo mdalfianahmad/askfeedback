@@ -5,6 +5,7 @@ import { ApiError } from '../api/client.ts';
 import { usePoller } from '../api/usePoller.ts';
 import { DELETED_ELSEWHERE, homeNotice } from '../home/homeNotice.ts';
 import { loadHome } from '../home/cache.ts';
+import { useReportPoll } from '../banners/Connectivity.tsx';
 import { useSession } from '../session/Session.tsx';
 import { getItem } from './itemsApi.ts';
 import type { ItemSummary } from './types.ts';
@@ -15,6 +16,7 @@ export function useItem(itemId: string) {
   const { api, navigate } = useSession();
   const cachedName = useMemo(() => loadHome()?.items.find((i) => i.id === itemId)?.name ?? null, [itemId]);
   const poll = usePoller((signal) => getItem(api, itemId, signal), ITEM_INTERVAL_MS);
+  useReportPoll(poll);
   // A change this computer just made, shown until the next poll answer replaces it.
   const [local, setLocal] = useState<{ base: ItemSummary | undefined; item: ItemSummary } | null>(null);
   const notFound = poll.error instanceof ApiError && poll.error.status === 404;
