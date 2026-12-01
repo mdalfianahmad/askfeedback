@@ -31,7 +31,9 @@ const queue: SeedFixture = {
       params: [],
     },
     {
-      sql: `INSERT INTO google_state (id, state, last_error, last_success_at) VALUES (1, 'degraded', 'rate limited', 1700)`,
+      // S4: the row holds ok/needs_reconnect; "degraded" is derived (US-070-AC4): a failure after
+      // the last success, with rows pending more than 60 s.
+      sql: `INSERT INTO google_state (id, state, last_error, last_success_at, last_failure_at) VALUES (1, 'ok', 'rate limited', 1700, 1800)`,
       params: [],
     },
   ],
@@ -55,7 +57,8 @@ describe('GET /api/status', () => {
   });
 
   it('with the real driver, google comes from google_state', async () => {
-    const res = await host(KEY_NORMALISED, { vars: { GOOGLE_DRIVER: 'real' } }).get('/api/status');
+    const vars = { GOOGLE_DRIVER: 'real', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret', GOOGLE_REFRESH_TOKEN: 'token' };
+    const res = await host(KEY_NORMALISED, { vars }).get('/api/status');
     expect((await json<{ google: unknown }>(res)).google).toEqual({ state: 'degraded', lastError: 'rate limited', lastSuccessAt: 1700 });
   });
 });
