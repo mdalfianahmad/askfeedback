@@ -10,7 +10,12 @@
       "Grep",
       "WebFetch",
       "WebSearch",
-      "NotebookEdit"
+      "NotebookEdit",
+      "Agent",
+      "Skill",
+      "mcp__claude-code-remote",
+      "PushNotification",
+      "ReadNotifications"
     ],
     "deny": [
       "Bash(npx wrangler deploy*)",
@@ -35,6 +40,7 @@
       "Bash(git push --force-with-lease*)",
       "Bash(git push * main)",
       "Bash(git push * HEAD:main*)"
-    ]
+    ],
+    "defaultMode": "bypassPermissions"
   }
 }
