@@ -229,7 +229,8 @@ describe('US-014 item names are validated', () => {
   it('US-014-AC1: names are cleaned per SC-7 and newlines become spaces', async () => {
     const res = await create('class', '  Tafsir\r\nclass\u0007 \n\n\n\nnight  ');
     expect(res.status).toBe(201);
-    expect((await json<ApiItem>(res)).name).toBe('Tafsir class  night');
+    // \r\n -> \n, BEL removed, four newlines collapse to two, each newline becomes a space.
+    expect((await json<ApiItem>(res)).name).toBe('Tafsir class   night');
   });
 
   it('US-014-AC1: 80 code points is accepted, 81 returns 422 VALIDATION with field name, nothing written', async () => {
