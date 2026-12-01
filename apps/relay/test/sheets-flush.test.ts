@@ -64,11 +64,12 @@ describe('US-069-AC1 background flush', () => {
     expect(res.status).toBe(201);
     // The response is out while the flush still waits in the background.
     expect(await subsOf(it0.id)).toEqual([expect.objectContaining({ sheet_status: 'pending', written_at: null })]);
-    expect(seenDuringWait).toEqual([expect.objectContaining({ sheet_status: 'pending' })]);
     expect(ctx.rec.count('writeRows')).toBe(0);
     ctx.clock.advance(1_000);
     gate.resolve();
     await waitOnExecutionContext(ec);
+    // The background flush saw the row still pending while it waited.
+    expect(seenDuringWait).toEqual([expect.objectContaining({ sheet_status: 'pending' })]);
     expect(await subsOf(it0.id)).toEqual([expect.objectContaining({ sheet_status: 'written', written_at: ctx.clock.now() })]);
     expect((await fakeTab(it0.ssId, '1 Dec 2026'))!.rows['2']![3]).toBe('Is silence acceptance?');
   });
