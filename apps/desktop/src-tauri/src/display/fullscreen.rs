@@ -55,8 +55,11 @@ pub struct EnterGate {
 
 impl EnterGate {
     /// True when the caller may run the strategies; false when a run is already in progress.
-    pub fn try_begin(&self, _label: &str) -> bool {
-        true
+    pub fn try_begin(&self, label: &str) -> bool {
+        self.entering
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(label.to_string())
     }
 
     pub fn end(&self, label: &str) {
@@ -112,6 +115,20 @@ fn record(app: &AppHandle<impl Runtime>, lines: Vec<String>) {
 /// Runs the strategies for `label` on the chosen target. Blocking: call off the main thread.
 pub fn enter<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<FullscreenResult, String> {
     let window = qr_window(app, label)?;
+    // Mark the window "entering" before anything runs: a second call during the ~2.4 s of strategies is refused.
+    if !app.state::<DisplayState>().gate.try_begin(label) {
+        return Err("fullscreen is already starting".to_string());
+    }
+    let result = enter_inner(app, label, window);
+    app.state::<DisplayState>().gate.end(label);
+    result
+}
+
+fn enter_inner<R: Runtime>(
+    app: &AppHandle<R>,
+    label: &str,
+    window: WebviewWindow<R>,
+) -> Result<FullscreenResult, String> {
     // Already fullscreen: report it, never re-run (that would overwrite the saved prior bounds).
     if let Some(a) = app
         .state::<DisplayState>()

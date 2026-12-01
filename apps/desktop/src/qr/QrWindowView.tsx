@@ -10,11 +10,13 @@ export interface QrWindowViewProps {
   name: string;
   url: string;
   onFullscreen: () => void;
+  /** True while a fullscreen request is in flight: the button is disabled. */
+  entering?: boolean;
   /** Strategies tried when fullscreen failed (US-035-AC5); null when it has not failed. */
   failedTried?: StrategyCode[] | null;
 }
 
-export function QrWindowView({ kind, name, url, onFullscreen, failedTried }: QrWindowViewProps) {
+export function QrWindowView({ kind, name, url, onFullscreen, entering, failedTried }: QrWindowViewProps) {
   return (
     <div className="qr-win">
       <div className="qr-win-body">
@@ -28,7 +30,7 @@ export function QrWindowView({ kind, name, url, onFullscreen, failedTried }: QrW
         </div>
       </div>
       <div className="qr-win-foot">
-        <button type="button" className="qr-win-fullscreen" onClick={onFullscreen}>
+        <button type="button" className="qr-win-fullscreen" disabled={entering} onClick={onFullscreen}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
           </svg>

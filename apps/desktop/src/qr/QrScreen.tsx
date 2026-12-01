@@ -1,7 +1,7 @@
 // The QR window's content: window view (B3/B7) or fullscreen view (B4/B8).
 // Rust decides the display and strategy; this only asks and follows `qr-fullscreen-changed`.
 import type { ItemKind } from '@askfeedback/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   currentWindowLabel,
   onQrFullscreenChanged,
@@ -22,6 +22,8 @@ export function QrScreen({ kind, name, url }: QrScreenProps) {
   const [label] = useState(currentWindowLabel);
   const [fullscreen, setFullscreen] = useState(false);
   const [failedTried, setFailedTried] = useState<StrategyCode[] | null>(null);
+  const [entering, setEntering] = useState(false);
+  const enteringRef = useRef(false);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -37,14 +39,22 @@ export function QrScreen({ kind, name, url }: QrScreenProps) {
     };
   }, [label]);
 
+  // The request takes ~2.4 s (strategies, read-back). Until it answers the button is disabled and a second press is ignored.
   const enter = useCallback(() => {
+    if (enteringRef.current) return;
+    enteringRef.current = true;
+    setEntering(true);
     setFailedTried(null);
     qrFullscreen(label)
       .then((r) => {
         if (r.ok) setFullscreen(true);
         else setFailedTried(r.tried);
       })
-      .catch(() => setFailedTried([]));
+      .catch(() => setFailedTried([]))
+      .finally(() => {
+        enteringRef.current = false;
+        setEntering(false);
+      });
   }, [label]);
 
   const exit = useCallback(() => {
@@ -64,6 +74,6 @@ export function QrScreen({ kind, name, url }: QrScreenProps) {
   return fullscreen ? (
     <QrFullscreenView kind={kind} name={name} url={url} onExit={exit} />
   ) : (
-    <QrWindowView kind={kind} name={name} url={url} onFullscreen={enter} failedTried={failedTried} />
+    <QrWindowView kind={kind} name={name} url={url} onFullscreen={enter} entering={entering} failedTried={failedTried} />
   );
 }
