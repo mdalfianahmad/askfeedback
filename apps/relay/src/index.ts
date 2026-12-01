@@ -3,6 +3,7 @@ import { configProblems } from './config.ts';
 import { cors } from './cors.ts';
 import type { AppEnv } from './env.ts';
 import { MESSAGES, fail } from './errors.ts';
+import { registerPublicRoutes } from './routes/public.ts';
 import { registerHostRoutes } from './routes/table.ts';
 import { createWorkspace } from './routes/workspace.ts';
 
@@ -27,6 +28,9 @@ app.get('/api/health', (c) => c.json({ ok: true }));
 
 // The one keyless write: creating the workspace (US-001, US-011).
 app.post('/api/workspace', createWorkspace);
+
+// Phone routes (SC-9): no key, SC-13 limits.
+registerPublicRoutes(app);
 
 // Every host route, behind requireKey.
 registerHostRoutes(app);

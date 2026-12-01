@@ -25,6 +25,9 @@ export function cleanItemName(input: string): string {
 }
 
 /** SC-7 length check on cleaned text: which bound it breaks, or null. */
-export function lengthProblem(_cleaned: string, _min: number, _max: number): { rule: 'min' | 'max'; limit: number } | null {
-  throw new Error('not implemented');
+export function lengthProblem(cleaned: string, min: number, max: number): { rule: 'min' | 'max'; limit: number } | null {
+  const n = textLength(cleaned);
+  if (n < min) return { rule: 'min', limit: min };
+  if (n > max) return { rule: 'max', limit: max };
+  return null;
 }
