@@ -7,6 +7,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | Session | Branch | PR | Checksum in the PR | Open items carried |
 |---|---|---|---|---|
 | S0 | s00-scaffold | (this PR) | 18/387 automated criteria covered, 369 uncovered; 0/22 manual checks recorded | US-092-AC6 (used-by half) |
+| S1 | s01-display | not opened (gate items 7, 12 failed; owner decides) | 37/387 automated criteria covered, 350 uncovered; 0/22 manual checks recorded | macOS strategy (a) = native Spaces (owner question) |
 
 ## Open items
 
