@@ -1,0 +1,89 @@
+name: Test build
+
+# Manual only (US-093-AC6). Builds installable desktop apps with the display diagnostics
+# screen (/dev/display) compiled in, for the owner's real-screen checks. Never a release:
+# the Release workflow (S10) does not set VITE_DIAGNOSTICS.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  VITE_DIAGNOSTICS: '1'
+  # Repository variable; empty when unset, and the build then uses http://localhost:8787.
+  VITE_RELAY_URL: ${{ vars.VITE_RELAY_URL }}
+
+jobs:
+  macos:
+    name: macOS universal (ad-hoc signed)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: test-build-macos-${{ hashFiles('Cargo.lock') }}
+      - run: npm ci
+      - name: Build universal app
+        env:
+          # "-" asks Tauri for an ad-hoc signature (no Apple certificate).
+          APPLE_SIGNING_IDENTITY: '-'
+        run: npm run tauri:build --workspace @askfeedback/desktop -- --target universal-apple-darwin --bundles app,dmg
+      - name: Check the ad-hoc signature (codesign -dv)
+        run: |
+          set -euo pipefail
+          APP="target/universal-apple-darwin/release/bundle/macos/Ask & Feedback.app"
+          codesign -dv "$APP" 2>&1 | tee codesign.txt
+          grep -q 'Signature=adhoc' codesign.txt
+      - name: Zip the app (keeps the signature)
+        run: |
+          set -euo pipefail
+          ditto -c -k --keepParent "target/universal-apple-darwin/release/bundle/macos/Ask & Feedback.app" askfeedback-macos-test.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: askfeedback-macos-test
+          path: |
+            askfeedback-macos-test.zip
+            target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Windows (NSIS installer)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: test-build-windows-${{ hashFiles('Cargo.lock') }}
+      - run: npm ci
+      - name: Build installer
+        run: npm run tauri:build --workspace @askfeedback/desktop -- --bundles nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: askfeedback-windows-test
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error

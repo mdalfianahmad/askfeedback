@@ -34,7 +34,8 @@ describe('US-093-AC6 display diagnostics screen (/dev/display)', () => {
   it('US-093-AC6: lists each monitor with name, position, size and scale', async () => {
     render(<DisplayDiagnostics />);
     expect(screen.getByRole('heading', { level: 1, name: 'Display diagnostics' })).toBeTruthy();
-    const rows = await screen.findAllByRole('row');
+    await screen.findByText('Projector');
+    const rows = screen.getAllByRole('row');
     const text = rows.map((r) => r.textContent);
     expect(text).toContain('Built-in Retina Display0, 02880 × 18002');
     expect(text).toContain('Projector2880, 01920 × 10801');
