@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:test';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import app from '../src/index.ts';
+import { hostRoutes } from '../src/routes/table.ts';
 import { KEY_NORMALISED } from '../../../fixtures/index.ts';
 import { workspaceFixture } from '../../../fixtures/seed.ts';
 import { WRONG_KEY, expectDenied, fixedClock, host, json, rawFetch, resetTables, seedAsOwner, snapshot } from './helpers.ts';
@@ -66,6 +67,12 @@ describe('US-005 relay rejects host calls without a valid key', () => {
       expect(res.status, `${r.method} ${r.path}`).toBe(401);
       expect(body.error.code, `${r.method} ${r.path}`).toBe('KEY_INVALID');
     }
+  });
+
+  it('US-005-AC1: every keyed route in the router was registered through the host route table', () => {
+    const table = new Set(hostRoutes.map((r) => `${r.method} ${r.path}`));
+    for (const r of hostRoutesFromRouter()) expect(table.has(`${r.method} ${r.path}`), `${r.method} ${r.path}`).toBe(true);
+    expect(table.size).toBe(hostRoutesFromRouter().length);
   });
 
   it('US-005-AC2: malformed headers and a well-formed unknown key all get the identical 401 body', async () => {
