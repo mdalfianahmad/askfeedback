@@ -3,11 +3,12 @@
 import type { Hono } from 'hono';
 import { requireKey } from '../auth.ts';
 import type { AppEnv } from '../env.ts';
+import { itemRoutes } from './items.ts';
 import { statusRoutes } from './status.ts';
 import type { HostRoute } from './types.ts';
 import { workspaceRoutes } from './workspace.ts';
 
-export const hostRoutes: readonly HostRoute[] = [...workspaceRoutes, ...statusRoutes];
+export const hostRoutes: readonly HostRoute[] = [...workspaceRoutes, ...statusRoutes, ...itemRoutes];
 
 export function registerHostRoutes(app: Hono<AppEnv>): void {
   for (const r of hostRoutes) app.on(r.method, r.path, requireKey, r.handler);
