@@ -15,5 +15,6 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 
 - US-092-AC6 (used-by half): S0 checked structurally only; S3, S5 and S6 must each import the shared schema in their request path and test it.
 - US-033-AC1/AC2, US-036-AC2: real window behaviour proven only by owner TV checks.
+- US-086-AC4, US-087-AC4: real window restore/focus proven only by unit-tested rules; owner checks in QA pass.
 
 ## Accepted in writing (will not be closed)
