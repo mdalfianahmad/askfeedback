@@ -2,6 +2,7 @@
 import { Connect } from './screens/Connect.tsx';
 import { Home } from './home/Home.tsx';
 import { ClassScreen } from './class/ClassScreen.tsx';
+import { EventBuilder } from './event/EventBuilder.tsx';
 import { Placeholder } from './screens/Placeholder.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { ConnectivityProvider, StatusBanners } from './banners/Connectivity.tsx';
@@ -22,6 +23,7 @@ function Screen() {
     case 'class':
       return <ClassScreen itemId={route.itemId} />;
     case 'builder':
+      return <EventBuilder itemId={route.itemId} />;
     case 'event':
       return <Placeholder route={route} />;
   }

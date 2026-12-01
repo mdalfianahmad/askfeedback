@@ -109,7 +109,10 @@ export async function openEventCard(fs: FormState, opts: { item?: typeof EVENT; 
   renderApp();
   const card = (await screen.findByText(item.name)).closest('[data-testid="item-card"]') as HTMLElement;
   fireEvent.click(within(card).getByRole('button', { name: /^Open/ }));
-  if ((opts.wait ?? 'builder') === 'builder') await screen.findByRole('textbox', { name: 'Form title' });
+  if ((opts.wait ?? 'builder') === 'builder') {
+    await screen.findByRole('textbox', { name: 'Form title' });
+    await act(async () => {}); // passive effects (store subscriptions) flush before the first user event
+  }
   return { h, live };
 }
 

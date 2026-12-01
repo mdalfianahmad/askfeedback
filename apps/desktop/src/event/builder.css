@@ -1,0 +1,15 @@
+/* Event builder (B5). Colours and sizes copied from the board. */
+.builder-page { padding: 24px 56px 64px; }
+.builder-inner { max-width: 820px; gap: 16px; }
+.builder-eyebrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.event-tag { background: #792619; }
+.save-status { font-size: 14px; color: #645C53; }
+.builder-body { display: flex; flex-direction: column; gap: 16px; }
+.form-head { display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid #DDD0BB; border-top: 10px solid #6B0A0C; border-radius: 10px; padding: 24px 28px 28px; }
+input.plain, textarea.plain { border: 0; border-bottom: 1px solid #B8A98F; background: transparent; font-family: 'DM Sans', sans-serif; color: #2C2926; outline-offset: 4px; padding: 6px 0; }
+input.plain:focus, textarea.plain:focus { border-bottom: 2px solid #6B0A0C; }
+textarea.plain { resize: none; font-size: 16px; color: #645C53; }
+input.form-title { font-family: 'Libre Baskerville', Georgia, serif; font-size: 30px; color: #146B3A; }
+.small { font-size: 13px; }
+.counter-note { align-self: flex-end; }
+.intro-note { background: #FBF8F3; border: 1px dashed #B8A98F; border-radius: 8px; padding: 12px 16px; font-size: 14px; color: #645C53; line-height: 1.5; }
