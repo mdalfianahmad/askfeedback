@@ -113,3 +113,14 @@ input.key.bad { border: 2px solid var(--brick); }
 /* Item screens */
 .item-header { display: flex; flex-direction: column; gap: 10px; }
 .back-link { align-self: flex-start; color: var(--maroon); font-size: 15px; font-weight: 500; }
+
+/* Create dialog (B1) */
+.new-btn { display: inline-flex; align-items: center; gap: 8px; padding: 0 22px; height: 48px; }
+.create-dialog { width: 520px; gap: 22px; padding: 32px; }
+.dialog-title { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 26px; color: var(--forest); }
+.kind-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.kind-opt { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 16px; border-radius: 8px; background: #fff; border: 1px solid var(--rule); color: var(--ink); font-size: 14px; line-height: 1.4; }
+.kind-opt[aria-pressed='true'] { border: 2px solid var(--maroon); padding: 15px; }
+.kind-opt-name { font-weight: 700; font-size: 16px; }
+.text-field { height: 48px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 6px; background: #fff; font-size: 16px; color: var(--ink); }
+.text-field[aria-invalid='true'] { border: 2px solid var(--brick); }

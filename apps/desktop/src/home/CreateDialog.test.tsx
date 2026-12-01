@@ -7,8 +7,14 @@ afterEach(teardownHarness);
 
 const created = (kind: 'class' | 'event', name: string) => toApi({ ...items[2]!, id: 'it_new00000000000000001', kind, name, code: 'NW4K7Q', status: 'not_open' });
 
-async function openDialog(reply: (body: { kind: string; name: string }) => FetchReply | Promise<FetchReply> = (b) => ({ status: 201, body: created(b.kind as 'class', b.name) })) {
+async function openDialog(custom?: (body: { kind: string; name: string }) => FetchReply | Promise<FetchReply>) {
   const state = relayState();
+  // Like the relay: a created item is listed from then on.
+  const reply = custom ?? ((b: { kind: string; name: string }): FetchReply => {
+    const item = created(b.kind as 'class', b.name);
+    state.items.push(item);
+    return { status: 201, body: item };
+  });
   const base = relay(state);
   const h = setupHarness({
     stored: FIXTURE_KEY,

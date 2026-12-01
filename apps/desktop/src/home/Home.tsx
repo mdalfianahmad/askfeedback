@@ -5,6 +5,7 @@ import { useSession } from '../session/Session.tsx';
 import { archiveItem } from '../items/itemsApi.ts';
 import type { ItemSummary } from '../items/types.ts';
 import type { Route } from '../router.ts';
+import { CreateDialog } from './CreateDialog.tsx';
 import { ItemCard } from './ItemCard.tsx';
 import { homeNotice } from './homeNotice.ts';
 import { useHomeItems } from './useHomeItems.ts';
@@ -36,6 +37,7 @@ export function Home() {
   const { navigate, api } = useSession();
   const home = useHomeItems();
   const [filter, setFilter] = useState<Filter>('all');
+  const [creating, setCreating] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   const [notice] = useState(() => homeNotice.take());
   useEffect(() => {
@@ -70,6 +72,12 @@ export function Home() {
             </h1>
           </div>
           <div className="home-actions">
+            <button type="button" className="btn-primary big new-btn" onClick={() => setCreating(true)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              New
+            </button>
             <button type="button" className="icon-btn" aria-label="Settings" onClick={() => navigate({ name: 'settings' })}>
               <GearIcon />
             </button>
@@ -130,6 +138,15 @@ export function Home() {
           {version ? `Version ${version}` : ' '}
         </p>
       </div>
+      {creating ? (
+        <CreateDialog
+          onClose={() => setCreating(false)}
+          onCreated={(item) => {
+            setCreating(false);
+            navigate(routeForItem(item));
+          }}
+        />
+      ) : null}
     </div>
   );
 }
