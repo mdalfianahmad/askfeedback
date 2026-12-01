@@ -158,7 +158,7 @@ describe('US-040 and US-043 limits', () => {
     }
     expect(await both()).toEqual(before);
     // The limits themselves are accepted.
-    const edge = [...Array.from({ length: 29 }, () => q({ text: 'x'.repeat(300) })), q({ type: 'checkboxes', options: Array.from({ length: 20 }, (_, i) => 'o'.repeat(99) + i) })];
+    const edge = [...Array.from({ length: 29 }, () => q({ text: 'x'.repeat(300) })), q({ type: 'checkboxes', options: Array.from({ length: 20 }, (_, i) => 'o'.repeat(98) + String(i).padStart(2, '0')) })];
     expect((await put(OPEN_HOUSE.id, { title: 'T', description: '', version: 1, questions: edge })).status).toBe(200);
   });
 

@@ -34,28 +34,23 @@ export const itemPatchBody = z.union([
 export const questionType = z.enum(['short', 'paragraph', 'multiple_choice', 'checkboxes']);
 const CHOICE_TYPES = new Set(['multiple_choice', 'checkboxes']);
 
+/**
+ * US-043-AC6: a saved form may be a draft. Empty texts, choice questions without options, empty
+ * and duplicate options are accepted here and refused at Start (formStartProblem); the hard limits
+ * are enforced on every save.
+ */
 export const formQuestion = z
   .strictObject({
     id: z.string().optional(),
-    text: cleaned(1, 300),
+    text: cleaned(0, 300),
     type: questionType,
     required: z.boolean(),
-    options: z.array(cleaned(1, 100)),
+    options: z.array(cleaned(0, 100)).max(20),
   })
   .superRefine((q, ctx) => {
-    if (!CHOICE_TYPES.has(q.type)) {
-      if (q.options.length > 0) ctx.addIssue({ code: 'custom', path: ['options'], message: 'text questions have no options' });
-      return;
+    if (!CHOICE_TYPES.has(q.type) && q.options.length > 0) {
+      ctx.addIssue({ code: 'custom', path: ['options'], message: 'text questions have no options' });
     }
-    if (q.options.length < 1 || q.options.length > 20) {
-      ctx.addIssue({ code: 'custom', path: ['options'], message: 'choice questions need 1-20 options' });
-    }
-    const seen = new Set<string>();
-    q.options.forEach((o, i) => {
-      const k = o.toLowerCase();
-      if (seen.has(k)) ctx.addIssue({ code: 'custom', path: ['options', i], message: 'options must be unique' });
-      seen.add(k);
-    });
   });
 
 export const formPutBody = z.strictObject({

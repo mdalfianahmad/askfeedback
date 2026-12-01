@@ -1,11 +1,12 @@
 // Area C: POST /api/items/:id/session/start and /stop.
 import { formStartProblem, formatDate, tabTitle } from '@askfeedback/shared';
-import type { FormQuestionData, ItemKind } from '@askfeedback/shared';
+import type { ItemKind } from '@askfeedback/shared';
 import type { Context } from 'hono';
 import { runBatch } from '../batch.ts';
 import { clockFrom } from '../clock.ts';
 import type { AppEnv } from '../env.ts';
 import { fail } from '../errors.ts';
+import { loadQuestions } from '../forms.ts';
 import { newId } from '../ids.ts';
 import { SITTING_COLUMNS, currentSitting, openSitting, sittingToApi } from '../sittings.ts';
 import type { SittingRow } from '../sittings.ts';
@@ -27,14 +28,6 @@ const sittingResponse = (c: Context, row: SittingRow | null) => c.json({ sitting
 
 const loadItem = (db: D1Database, id: string) =>
   db.prepare('SELECT id, kind, name, archived_at, form_version FROM items WHERE id = ? AND deleted_at IS NULL').bind(id).first<StartItem>();
-
-async function loadQuestions(db: D1Database, itemId: string): Promise<FormQuestionData[]> {
-  const rows = await db
-    .prepare('SELECT id, text, type, required, options_json FROM form_questions WHERE item_id = ? ORDER BY position')
-    .bind(itemId)
-    .all<{ id: string; text: string; type: FormQuestionData['type']; required: number; options_json: string }>();
-  return rows.results.map((q) => ({ id: q.id, text: q.text, type: q.type, required: q.required === 1, options: JSON.parse(q.options_json) as string[] }));
-}
 
 /**
  * POST start (US-020, US-021, US-023, US-025). One open sitting per item is enforced by the
