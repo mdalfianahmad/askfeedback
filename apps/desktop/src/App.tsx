@@ -3,7 +3,7 @@ import { Connect } from './screens/Connect.tsx';
 import { Home } from './home/Home.tsx';
 import { ClassScreen } from './class/ClassScreen.tsx';
 import { EventBuilder } from './event/EventBuilder.tsx';
-import { Placeholder } from './screens/Placeholder.tsx';
+import { EventLive } from './event/EventLive.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { ConnectivityProvider, StatusBanners } from './banners/Connectivity.tsx';
 import { SessionKeeper } from './session/SessionKeeper.tsx';
@@ -25,7 +25,7 @@ function Screen() {
     case 'builder':
       return <EventBuilder itemId={route.itemId} />;
     case 'event':
-      return <Placeholder route={route} />;
+      return <EventLive itemId={route.itemId} />;
   }
 }
 
