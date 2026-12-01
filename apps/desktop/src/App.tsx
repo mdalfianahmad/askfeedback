@@ -8,6 +8,7 @@ import { Settings } from './screens/Settings.tsx';
 import { ConnectivityProvider, StatusBanners } from './banners/Connectivity.tsx';
 import { SessionKeeper } from './session/SessionKeeper.tsx';
 import { SessionProvider, useSession } from './session/Session.tsx';
+import { UpdateProvider } from './update/UpdateProvider.tsx';
 
 function Screen() {
   const { route } = useSession();
@@ -38,11 +39,14 @@ function Banners() {
 export function App() {
   return (
     <SessionProvider>
-      <ConnectivityProvider>
-        <SessionKeeper />
-        <Banners />
-        <Screen />
-      </ConnectivityProvider>
+      {/* US-082: checks for updates at launch and every 6 hours, whatever the screen. */}
+      <UpdateProvider>
+        <ConnectivityProvider>
+          <SessionKeeper />
+          <Banners />
+          <Screen />
+        </ConnectivityProvider>
+      </UpdateProvider>
     </SessionProvider>
   );
 }

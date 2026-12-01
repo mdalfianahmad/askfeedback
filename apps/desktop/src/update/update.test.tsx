@@ -2,7 +2,7 @@ import { emit } from '@tauri-apps/api/event';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openSessions } from '../session/openSessions.ts';
-import { FIXTURE_KEY, renderApp, setupHarness, teardownHarness, type Harness } from '../test/harness.tsx';
+import { FIXTURE_KEY, STATUS_OK, renderApp, setupHarness, teardownHarness, type FetchHandler, type Harness } from '../test/harness.tsx';
 import { UpdateBanner } from './UpdateBanner.tsx';
 import { CHECK_INTERVAL_MS, UpdateProvider } from './UpdateProvider.tsx';
 import { BANNER_TEXT, BLOCKED_TEXT, FAILED_TEXT, UPDATE, updaterIpc, type UpdaterFake } from './update-test-utils.ts';
@@ -13,10 +13,11 @@ afterEach(() => {
 });
 
 const HOME = { name: /Your classes and/ };
+const relay: FetchHandler = (r) => (r.path === '/api/status' ? STATUS_OK : { status: 200, body: { items: [], archivedCount: 0 } });
 const restartButton = () => screen.getByRole('button', { name: 'Restart now' }) as HTMLButtonElement;
 
 async function home(fake: UpdaterFake, events = false): Promise<Harness> {
-  const h = setupHarness({ stored: FIXTURE_KEY, ipc: updaterIpc(fake), events, fetch: () => ({ status: 200, body: { items: [], archivedCount: 0 } }) });
+  const h = setupHarness({ stored: FIXTURE_KEY, ipc: updaterIpc(fake), events, fetch: relay });
   renderApp();
   await screen.findByRole('heading', HOME);
   return h;
@@ -242,7 +243,7 @@ describe('US-082-AC4 a failed install', () => {
   it('US-082-AC4: a failure to restart after a good install is reported the same way', async () => {
     const h = setupHarness({
       stored: FIXTURE_KEY,
-      fetch: () => ({ status: 200, body: { items: [], archivedCount: 0 } }),
+      fetch: relay,
       ipc: (cmd, args) => (cmd === 'app_restart' ? Promise.reject(new Error('restart refused')) : updaterIpc({ check: UPDATE })(cmd, args)),
     });
     renderApp();

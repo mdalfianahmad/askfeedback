@@ -10,6 +10,7 @@ import { CreateDialog } from './CreateDialog.tsx';
 import { ItemCard } from './ItemCard.tsx';
 import { homeNotice } from './homeNotice.ts';
 import { useHomeItems } from './useHomeItems.ts';
+import { UpdateBanner } from '../update/UpdateBanner.tsx';
 
 type Filter = 'all' | 'class' | 'event';
 const EMPTY: Record<Filter, string> = {
@@ -66,6 +67,7 @@ export function Home() {
   return (
     <div className="page">
       <div className="page-inner">
+        <UpdateBanner />
         <div className="home-head">
           <div className="title-block">
             <div className="eyebrow-wide">Ask &amp; Feedback</div>

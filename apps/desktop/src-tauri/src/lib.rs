@@ -61,6 +61,7 @@ pub fn run() {
             keepawake::keepawake_set,
             quit::open_session_set,
             quit::app_quit,
+            quit::app_restart,
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
