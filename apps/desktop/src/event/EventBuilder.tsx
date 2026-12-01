@@ -116,32 +116,32 @@ export function EventBuilder({ itemId }: { itemId: string }) {
   };
 
   const add = () => {
-    if (!draft || full) return;
+    if (!draft || full || frozen) return;
     const r = addQuestion(draft);
     form.edit(() => r.draft);
     setSelectedId(r.id);
   };
   const duplicate = (index: number) => {
-    if (!draft || full) return;
+    if (!draft || full || frozen) return;
     const r = duplicateAt(draft, index);
     form.edit(() => r.draft);
     setSelectedId(r.id);
   };
   const remove = (index: number) => {
-    if (!draft) return;
+    if (!draft || frozen) return;
     const r = removeAt(draft, index);
     form.edit(() => r.draft);
     setSelectedId(r.next);
     setUndo({ q: r.removed, index });
   };
-  const move = (from: number, to: number) => form.edit((d) => moveTo(d, from, to));
+  const move = (from: number, to: number) => !frozen && form.edit((d) => moveTo(d, from, to));
   const dropOn = (to: number) => {
     const from = draft?.questions.findIndex((x) => x.id === dragging.current) ?? -1;
     dragging.current = null;
     if (from >= 0) move(from, to);
   };
   const restore = () => {
-    if (!draft || !undo) return;
+    if (!draft || !undo || frozen) return;
     form.edit((d) => insertAt(d, undo.index, undo.q));
     setSelectedId(undo.q.id);
     setUndo(null);

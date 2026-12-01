@@ -65,14 +65,15 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        onDropHere();
+        if (!frozen) onDropHere();
       }}
     >
       <button
         type="button"
         className="q-handle"
         aria-label="Drag to reorder"
-        draggable
+        draggable={!frozen}
+        disabled={frozen}
         onDragStart={(e) => {
           e.dataTransfer?.setData('text/plain', q.id);
           if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
@@ -102,7 +103,7 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
           </div>
           <div className="q-pills" role="group" aria-label="Answer type">
             {TYPE_ORDER.map((t) => (
-              <button key={t} type="button" className="q-pill" aria-pressed={q.type === t} onClick={() => onChange((x) => switchType(x, t))}>
+              <button key={t} type="button" className="q-pill" disabled={frozen} aria-pressed={q.type === t} onClick={() => onChange((x) => switchType(x, t))}>
                 {TYPE_LABELS[t]}
               </button>
             ))}
@@ -121,7 +122,7 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
                     value={o}
                     onChange={(e) => onChange((x) => ({ ...x, options: x.options.map((y, j) => (j === i ? clipToLimit(e.target.value, OPTION_MAX).text : y)) }))}
                   />
-                  <button type="button" className="q-remove" aria-label="Remove option" onClick={() => onChange((x) => ({ ...x, options: x.options.filter((_, j) => j !== i) }))}>
+                  <button type="button" className="q-remove" aria-label="Remove option" disabled={frozen} onClick={() => onChange((x) => ({ ...x, options: x.options.filter((_, j) => j !== i) }))}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#645C53" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                       <path d="M6 6l12 12M18 6L6 18" />
                     </svg>
@@ -132,7 +133,7 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
               <button
                 type="button"
                 className="q-add-option"
-                disabled={q.options.length >= OPTIONS_MAX}
+                disabled={frozen || q.options.length >= OPTIONS_MAX}
                 onClick={() => onChange((x) => ({ ...x, options: [...x.options, `Option ${x.options.length + 1}`] }))}
               >
                 + Add option
@@ -140,19 +141,19 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
             </div>
           )}
           <div className="q-actions">
-            <button type="button" className="q-link" disabled={!canMoveUp} onClick={() => onMove(-1)}>
+            <button type="button" className="q-link" disabled={frozen || !canMoveUp} onClick={() => onMove(-1)}>
               Move up
             </button>
-            <button type="button" className="q-link" disabled={!canMoveDown} onClick={() => onMove(1)}>
+            <button type="button" className="q-link" disabled={frozen || !canMoveDown} onClick={() => onMove(1)}>
               Move down
             </button>
-            <button type="button" className="q-link" disabled={!canDuplicate} title={limitNote} onClick={onDuplicate}>
+            <button type="button" className="q-link" disabled={frozen || !canDuplicate} title={limitNote} onClick={onDuplicate}>
               Duplicate
             </button>
-            <button type="button" className="q-link q-delete" onClick={onDelete}>
+            <button type="button" className="q-link q-delete" disabled={frozen} onClick={onDelete}>
               Delete
             </button>
-            <button type="button" role="switch" aria-checked={q.required} className="q-switch" onClick={() => onChange((x) => ({ ...x, required: !x.required }))}>
+            <button type="button" role="switch" aria-checked={q.required} className="q-switch" disabled={frozen} onClick={() => onChange((x) => ({ ...x, required: !x.required }))}>
               Required
               <span className="q-track" style={{ background: q.required ? '#146B3A' : '#B8A98F', justifyContent: q.required ? 'flex-end' : 'flex-start' }}>
                 <span className="q-knob" />
