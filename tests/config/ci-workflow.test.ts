@@ -94,6 +94,22 @@ describe('US-093 CI pipeline', () => {
     expect(text).toMatch(/ms-playwright/);
   });
 
+  it('US-093-AC2: when the Playwright job fails it uploads the wrangler debug logs and the Playwright test results', () => {
+    const wf = load();
+    const matches = jobRunning(wf, 'npm run test:e2e:audience');
+    expect(matches).toHaveLength(1);
+    const [name, job] = matches[0]!;
+    const steps: Array<Step & { if?: string; with?: { path?: string } }> = job.steps ?? [];
+    const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact'));
+    expect(upload, `${name} has an upload-artifact step`).toBeDefined();
+    expect(upload!.if).toBe('failure()');
+    const paths = (upload!.with?.path ?? '').split('\n').map((p) => p.trim()).filter(Boolean);
+    expect(paths).toContain('~/.config/.wrangler/logs');
+    expect(paths).toContain('test-results');
+    // The upload comes after the test steps, so a failing run has its evidence ready.
+    expect(steps.indexOf(upload!)).toBeGreaterThan(steps.findIndex((s) => (s.run ?? '').includes('npm run test:e2e:audience')));
+  });
+
   it('US-093-AC3: this test parses every workflow file the CI contract covers', () => {
     // The Release and Test build workflows arrive in S10 and S1 with their own tests.
     expect(existsSync(CI)).toBe(true);

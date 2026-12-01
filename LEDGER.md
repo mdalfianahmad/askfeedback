@@ -15,6 +15,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | S4 | s04-relay-google | (this PR) | 215/387 automated criteria covered, 172 uncovered; 0/22 manual checks recorded | BATCH_ROWS lowered to 50 (owner); re-measure CPU on the real Worker; `missing` spreadsheet has no way back yet |
 | S5 | s05-phone | (this PR) | 304/387 automated criteria covered, 83 uncovered; 0/22 manual checks recorded | US-064-AC8 manual (owner QA on the oldest iPhone and Android) |
 | S8 | s08-class-host | (this PR) | 238/387 automated criteria covered, 149 uncovered; 0/22 manual checks recorded | US-077-AC2, US-078-AC1/AC2, US-086-AC2/AC3, US-037-AC3: event builder and event live screens (S9) reuse the S8 components; US-033-AC4 "closes when the app quits" owner check |
+| Fix | fix-e2e-relay-crash | (this PR) | 335/387 automated criteria covered, 52 uncovered; 0/22 manual checks recorded | none |
 
 ## Open items
 
