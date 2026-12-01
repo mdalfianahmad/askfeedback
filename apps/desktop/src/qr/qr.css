@@ -1,0 +1,131 @@
+/* QR window (B3, B7) and fullscreen (B4, B8). Colours and type copied from the boards. */
+.qr-win,
+.qr-fs {
+  background: #000;
+  color: #fff;
+  font-family: var(--font-body);
+}
+.qr-tile { background: #fff; }
+
+/* Window: 560x800 logical, min 400x560. The board's 40px title bar is the native title bar. */
+.qr-win { min-height: 100vh; display: flex; flex-direction: column; }
+.qr-win-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 32px 40px;
+  text-align: center;
+}
+.qr-win-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 1.25;
+  color: #fff;
+}
+.qr-win .qr-tile { padding: 14px; border-radius: 12px; line-height: 0; }
+.qr-win-code { width: min(340px, calc(100vw - 108px), calc(100vh - 420px)); height: auto; min-width: 120px; }
+.qr-win-meta { display: flex; flex-direction: column; gap: 6px; }
+.qr-win-name { font-family: var(--font-display); font-size: 20px; color: #fff; }
+.qr-win-url { font-size: 14px; color: #d9cfc7; }
+.qr-win-foot {
+  padding: 20px 40px 32px;
+  border-top: 1px solid #2c2926;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+}
+.qr-win-fullscreen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 56px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  color: #000;
+  font: 700 18px var(--font-body);
+  cursor: pointer;
+}
+.qr-win-fullscreen:focus-visible,
+.qr-fs-exit:focus-visible,
+.qr-chip button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.qr-win-hint { font-size: 13px; color: #d9cfc7; text-align: center; line-height: 1.5; }
+.qr-win-failed { font-size: 13px; color: #fff; text-align: center; line-height: 1.5; }
+.qr-win-failed p { margin: 0; }
+.qr-win-failed p + p { color: #d9cfc7; }
+
+/* Fullscreen: B4/B8 drawn at 1920x1080, scaled to the screen with vh/vw. */
+.qr-fs {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6.25vw;
+  padding: 7.4vh 7.3vw;
+}
+.qr-fs-text { display: flex; flex-direction: column; gap: 2.6vh; max-width: 39.6vw; min-width: 0; }
+.qr-fs-eyebrow {
+  font-size: 2.04vh;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #d9cfc7;
+}
+.qr-fs-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 9.63vh;
+  line-height: 1.1;
+  color: #fff;
+}
+.qr-fs-name { font-family: var(--font-display); font-size: 3.89vh; line-height: 1.3; color: #d9cfc7; }
+.qr-fs-hint { font-size: 2.59vh; color: #d9cfc7; }
+.qr-fs .qr-tile { flex: none; padding: 2.6vh; border-radius: 2.22vh; line-height: 0; }
+/* US-035-AC4: QR side is the smaller of 60% of the screen height and 45% of its width. */
+.qr-fs-code { display: block; width: min(60vh, 45vw); height: min(60vh, 45vw); }
+.qr-fs-exit {
+  position: absolute;
+  top: 32px;
+  right: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 6px;
+  background: #1b1715;
+  color: #fff;
+  font: 500 18px var(--font-body);
+  cursor: pointer;
+}
+
+/* Main-window chip (US-037-AC3). */
+.qr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+}
+.qr-chip button {
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: #fff;
+  color: var(--ink);
+  font: 700 13px var(--font-body);
+  cursor: pointer;
+}

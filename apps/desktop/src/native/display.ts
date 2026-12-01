@@ -1,5 +1,10 @@
 // The only JS wrapper around the display commands (TESTING.md section 6).
 import type { ItemKind } from '@askfeedback/shared';
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
+export const QR_FULLSCREEN_CHANGED = 'qr-fullscreen-changed';
 
 export type StrategyCode = 'a' | 'b' | 'c';
 
@@ -33,28 +38,34 @@ export interface MonitorInfo {
   scale: number;
 }
 
-const notYet = (): never => {
-  throw new Error('not implemented');
-};
+export function qrOpen(req: QrOpenRequest): Promise<string> {
+  return invoke<string>('qr_open', { itemId: req.itemId, kind: req.kind, name: req.name, url: req.url });
+}
 
-export function qrOpen(_req: QrOpenRequest): Promise<string> {
-  return notYet();
+export function qrFullscreen(label: string): Promise<FullscreenResult> {
+  return invoke<FullscreenResult>('qr_fullscreen', { label });
 }
-export function qrFullscreen(_label: string): Promise<FullscreenResult> {
-  return notYet();
+
+export function qrExitFullscreen(label: string): Promise<void> {
+  return invoke<void>('qr_exit_fullscreen', { label });
 }
-export function qrExitFullscreen(_label: string): Promise<void> {
-  return notYet();
+
+/** Subscribes to `qr-fullscreen-changed`; resolves to the unsubscribe function. */
+export function onQrFullscreenChanged(cb: (e: FullscreenChanged) => void): Promise<() => void> {
+  return listen<FullscreenChanged>(QR_FULLSCREEN_CHANGED, (e) => cb(e.payload));
 }
-export function onQrFullscreenChanged(_cb: (e: FullscreenChanged) => void): Promise<() => void> {
-  return notYet();
-}
+
+/** This webview window's label (`qr-<itemId>` in a QR window). */
 export function currentWindowLabel(): string {
-  return notYet();
+  return getCurrentWindow().label;
 }
+
+/** Diagnostics: the monitors as the Rust side sees them (physical px). */
 export function displayMonitors(): Promise<MonitorInfo[]> {
-  return notYet();
+  return invoke<MonitorInfo[]>('display_monitors');
 }
+
+/** Diagnostics: the last 20 `fullscreen strategy=…` lines. */
 export function displayLog(): Promise<string[]> {
-  return notYet();
+  return invoke<string[]>('display_log');
 }
