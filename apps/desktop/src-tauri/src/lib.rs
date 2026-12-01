@@ -2,6 +2,7 @@
 
 pub mod credentials;
 pub mod display;
+pub mod qr_sync;
 pub mod redact;
 pub mod windows;
 
@@ -49,8 +50,14 @@ pub fn run() {
             credentials::key_pending_set,
             credentials::key_pending_delete,
             windows::qr_close_all,
+            qr_sync::qr_update,
+            qr_sync::qr_close,
         ])
         .on_window_event(|window, event| {
+            // A QR window went away: the host screen stops counting it (keep-awake, US-039).
+            if let tauri::WindowEvent::Destroyed = event {
+                qr_sync::announce_closed(window.app_handle(), window.label());
+            }
             // Closing a fullscreen QR window: undo fullscreen first so macOS shows the menu bar
             // and Dock again (US-037-AC5), then let it close.
             if let tauri::WindowEvent::CloseRequested { .. } = event {

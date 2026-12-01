@@ -98,7 +98,7 @@ export function ClassScreen({ itemId }: { itemId: string }) {
                 <span className="counter-l">{countLabel('class', live.count)}</span>
               </div>
               <StartStopButton itemId={itemId} open={open} onStarted={() => live.reset()} onStopped={() => live.refresh()} />
-              <ShowQrButton />
+              <ShowQrButton itemId={itemId} kind="class" name={name} code={item?.code ?? null} />
               <OpenSpreadsheetButton item={item} />
             </div>
           }

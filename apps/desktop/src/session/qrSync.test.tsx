@@ -3,9 +3,13 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CLASS, classRelay, liveState, type LiveState } from '../class/class-test-utils.ts';
 import { googleStatus, relayState } from '../home/home-test-utils.ts';
+import { openSessions } from './openSessions.ts';
 import { FIXTURE_KEY, renderApp, setupHarness, teardownHarness } from '../test/harness.tsx';
 
-afterEach(teardownHarness);
+afterEach(() => {
+  teardownHarness();
+  openSessions.reset();
+});
 
 const BASE = 'https://ask.example.org';
 

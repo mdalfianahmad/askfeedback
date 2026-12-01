@@ -9,7 +9,9 @@ import { SHEET_MISSING } from '../banners/copy.ts';
 import { Banner } from '../banners/Banner.tsx';
 import { clampName } from '../home/CreateDialog.tsx';
 import { forgetItem } from '../home/cache.ts';
+import { QrFullscreenChip } from '../qr/QrFullscreenChip.tsx';
 import { errorText, useSession } from '../session/Session.tsx';
+import { qrClose } from '../native/qrSession.ts';
 import { archiveItem, deleteItem, renameItem } from './itemsApi.ts';
 import type { ItemSummary } from './types.ts';
 
@@ -97,6 +99,7 @@ export function ItemHeader({ item, title, onRenamed, above, actions, below }: It
       if (!item) return;
       setConfirm(null);
       await deleteItem(api, item.id);
+      qrClose(item.id).catch(() => {});
       forgetItem(item.id);
       navigate({ name: 'home' });
     });
@@ -116,6 +119,7 @@ export function ItemHeader({ item, title, onRenamed, above, actions, below }: It
       >
         All classes and events
       </a>
+      <QrFullscreenChip />
       {above}
       <div className="item-title-row">
         {renaming ? (
