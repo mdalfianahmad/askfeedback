@@ -67,8 +67,12 @@ describe('maskKey', () => {
 describe('redactKeys', () => {
   it('US-004-AC4: technical lines never show a key, in any form', () => {
     for (const k of ['K7QM-4TX9-WR2D-8HNB', 'K7QM4TX9WR2D8HNB', 'k7qm4tx9wr2d8hnb', 'K7QM 4TX9 WR2D 8HNB']) {
-      expect(redactKeys(`bad item ${k} here`)).toBe('bad item [key] here');
+      expect(redactKeys(`no entry for ${k}: denied`)).toBe('no entry for [key]: denied');
     }
+  });
+
+  it('US-004-AC4: a key next to 4-letter words is redacted with them, never partly', () => {
+    expect(redactKeys('bad item K7QM 4TX9 WR2D 8HNB here')).toBe('bad [key]');
   });
 
   it('US-004-AC4: ordinary text, codes and 15-character runs are kept', () => {

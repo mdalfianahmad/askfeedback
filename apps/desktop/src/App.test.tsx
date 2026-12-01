@@ -34,11 +34,11 @@ describe('launch', () => {
   });
 
   it('US-004-AC4: a store error that echoes the key never shows it', async () => {
-    setupHarness({ keyGetError: `bad item ${FIXTURE_KEY}` });
+    setupHarness({ keyGetError: `no entry for ${FIXTURE_KEY}` });
     renderApp();
     await screen.findByRole('heading', { name: 'Connect this computer' });
     expect(document.body.textContent).not.toContain(FIXTURE_KEY);
-    expect(screen.getByRole('alert').textContent).toContain('Credential store error: bad item [key]');
+    expect(screen.getByRole('alert').textContent).toContain('Credential store error: no entry for [key]');
   });
 
   it('US-087-AC3: launch makes no relay call when no rotation is pending', async () => {

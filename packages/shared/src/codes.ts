@@ -99,12 +99,11 @@ export function maskKey(input: string): string {
 
 /** US-004: any key-shaped run (plain, dashed or spaced, any case) becomes `[key]` in text shown or logged. */
 // Every character normaliseKey accepts: the alphabet plus O, I and L; only U is never part of a key.
-const KEY_CHAR = '[0-9A-TV-Z]';
-const KEY_SHAPED = new RegExp(
-  `(?<![0-9A-Z])(?:${KEY_CHAR}{4}[- ]?){3}${KEY_CHAR}{4}(?![0-9A-Z])`,
-  'gi',
-);
+// A chain of 4-character groups (joined by nothing, `-` or a space) holding at least 16 characters is
+// redacted whole: over-redacting a neighbouring word is safer than leaving part of a key.
+// No lookbehind: Safari 15 (macOS 12 WebKit) lacks it, so the boundary is a captured prefix.
+const KEY_CHAIN = /(^|[^0-9A-Z])((?:[0-9A-TV-Z]{4}[- ]?){3,}[0-9A-TV-Z]{4})(?![0-9A-Z])/gi;
 
 export function redactKeys(text: string): string {
-  return text.replace(KEY_SHAPED, '[key]');
+  return text.replace(KEY_CHAIN, (_m, prefix: string) => `${prefix}[key]`);
 }
