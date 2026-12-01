@@ -7,6 +7,9 @@ const tauriCsp = JSON.parse(readFileSync(join(repo, 'apps/desktop/src-tauri/taur
   string,
   string
 >;
+// The version line is on Home, which needs a stored key.
+test.use({ storedKey: 'K7QM4TX9WR2D8HNB' });
+
 const serialized = Object.entries(tauriCsp)
   .map(([k, v]) => `${k} ${v}`)
   .join('; ');
@@ -15,7 +18,7 @@ test('US-084-AC1: the production build renders the placeholder with mocked Tauri
   const requested: string[] = [];
   page.on('request', (r) => requested.push(r.url()));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Ask & Feedback' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Your classes and/ })).toBeVisible();
   await expect(page.getByTestId('app-version')).toHaveText('Version 0.1.0-e2e');
   const calls = await page.evaluate(() => window.__ipcCalls.map((c) => c.cmd));
   expect(calls).toContain('plugin:app|version');
@@ -28,7 +31,7 @@ test('US-084-AC1: fonts are bundled: DM Sans and Libre Baskerville load from the
   const requested: string[] = [];
   page.on('request', (r) => requested.push(r.url()));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Ask & Feedback' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Your classes and/ })).toBeVisible();
   const loaded = await page.evaluate(async () => ({
     dm: (await document.fonts.load('400 16px "DM Sans"', 'Ask')).length,
     lb: (await document.fonts.load('700 40px "Libre Baskerville"', 'Ask')).length,
@@ -53,7 +56,7 @@ test.describe('US-084-AC3: a CSP violation is caught', () => {
 
   test('US-084-AC3: an injected inline script is blocked and recorded as a violation', async ({ page, cspViolations }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Ask & Feedback' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Your classes and/ })).toBeVisible();
     const ran = await page.evaluate(async () => {
       (window as unknown as { __inlineRan?: boolean }).__inlineRan = false;
       const s = document.createElement('script');

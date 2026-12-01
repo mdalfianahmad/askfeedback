@@ -140,3 +140,42 @@ Entry format:
   - The seeded open sittings (MN4K7Q since 25 Nov, RT8W3H since 20 Nov) are more than 12 hours old, so the first cron run on a freshly seeded local database auto-stops them. e2e suites that need them open must start sittings through the API or avoid running the cron.
   - Local `main` in a fresh clone can be behind `origin/main`; diff against `origin/main`.
   - Known: seed RT8W3H has 5 questions, while board B1 says 6. Left as is.
+## S06 · Desktop shell: routing, API client, Connect, key storage, Settings › Workspace · 2026-12-01
+- Shipped: US-001 (AC2–AC7), US-002 (AC2–AC6), US-003 (AC1–AC6), US-004 (AC1–AC4), US-007 (AC1–AC4), US-008 (AC3–AC7), US-009 (AC1, AC2), US-010 (AC1, AC2), US-011 (AC3), US-086 (AC1–AC4), US-087 (AC3, AC4). Desktop half of US-092-AC6: `apps/desktop/src/api/client.ts` parses every body with `requestBodySchemas` before sending (tested).
+- Not closed: none of the automated criteria in scope. US-004-AC5/AC6 are manual (below).
+- Outside file scope (reported, not hidden): `Cargo.lock` (keyring and the three Tauri plugins named by the brief); `packages/shared` (key typing rule `keyFieldInput`, `maskKey`, `redactKeys`, and `z.config({ jitless: true })`); `tests/config/desktop-contract.test.ts` (main capability now also grants `clipboard-manager:allow-write-text`); `tests/config/playwright-config.test.ts` (desktop suite now has two web servers).
+- Checksum: 117/387 automated criteria covered, 270 uncovered; 0/22 manual checks recorded.
+- Layout of the desktop app:
+  - `src/session/Session.tsx` holds the key in memory and the route (in-memory state, never the URL), and owns the one 401 handler: stop all pollers, clear the Home cache, show Connect with the US-009 text, then `key_delete` and `qr_close_all`.
+  - `src/api/client.ts`: `createApi`. Calls default to the stored key; a 401 there goes to the handler. Join, create and pending-key verify pass an explicit key (or none), and their 401 stays with the caller. No response (offline, CORS, 8 s timeout) is a `NetworkError` whose message is the US-001-AC7 technical line.
+  - `src/api/poller.ts` + `usePoller`: SC-10. One request in flight by construction (next tick is scheduled only after the previous settles), 8 s abort, backoff 2/4/8/15 s, registry for `stopAllPollers()`.
+  - `src/session/rotate.ts`: US-008 protocol. At launch, a leftover `workspace-key-pending` is verified: 200 commits it, 401 deletes it, no answer leaves it.
+  - `src/session/homeCache.ts`: in-memory cache for S7's Home list; disconnect and 401 clear it.
+  - `src/router.ts`: `resolveItemRoute(route, knownIds)` is the US-018-AC4 hook for S7.
+  - Rust: `credentials.rs` (service `org.askfeedback.desktop`, accounts `workspace-key`, `workspace-key-pending`; one cached `keyring::Entry` per account), `redact.rs`, `windows.rs` (off-screen rule, second-instance focus, `qr_close_all`).
+- Decisions made inside the brief's limits:
+  - "Start a new workspace" shows a "Create workspace" button before anything is sent (B0 shows the key directly). Creating on tab click could create the one workspace by accident. The generated key stays in memory for the Connect visit, so a retry resends it (US-001-AC6).
+  - Clipboard goes through `invoke('plugin:clipboard-manager|write_text')` in `src/native/clipboard.ts`; no JS plugin package was added.
+  - No router library: the route is React state.
+  - Settings polls `GET /api/status` on open and every 10 s; Rotate key is enabled only after a successful poll (US-008-AC7). The Status section itself is empty for S7.
+  - The version line ("Version x") moved from the old placeholder to the Home placeholder; S7 or S10 decides where it lives.
+  - Window state: the plugin tracks only `main` (`with_filter`). It restores in `setup` (`skip_initial_state`), so the off-screen rule runs after the restore. A window counts as on-screen when a point of its title strip is on a monitor.
+  - zod runs `jitless`: the webview CSP forbids eval, and zod's eval probe was reported as a CSP violation in Playwright.
+- New setup the owner must do: none. No new environment variables. `VITE_RELAY_URL` (existing) sets the relay origin of the desktop build.
+- Migrations written, not applied remotely: none.
+- Owner checks now possible:
+  - US-004-AC5: on the Mac, connect with the key, then open Keychain Access and search `org.askfeedback.desktop`. Expect one entry, account `workspace-key`. After a rotation there must be no `workspace-key-pending` entry left.
+  - US-004-AC6: the same on Windows (Credential Manager › Windows Credentials).
+  - Window checks on a Test build (not manual criteria, but not seen here): quit with the window on a second monitor, unplug the monitor, relaunch; the window must open centred on the main screen. Launch the app twice; the first window comes forward and no second window opens.
+- Watch out:
+  - Seen here only under Xvfb: launching the debug build twice, the second process exits in about 0.1 s and the first keeps running. Without the plugin the second keeps running. Whether the first window comes forward was not seen.
+  - The desktop Playwright suite now starts `npm run db:reset:local && npm run dev:relay` on port 8787, like the audience suite. Run the two suites one after the other (test:all does).
+  - Fixture IPC mock (`e2e/desktop/fixtures.ts`) has an in-page credential store; `test.use({ storedKey })` sets the key present at launch.
+  - Unknown-key e2e tests count as failed attempts on the local relay (4 per run); the db reset at start clears them.
+  - S7: Home must read items through `useSession().api`, poll with `usePoller` (10 s), and use `homeCache`. Any 401 is handled; do not catch it to retry.
+- Review fixes (owner decisions, same session):
+  - US-086-AC2 and US-086-AC3 are PARTIAL: the layout and no-"Preview:" tests cover Connect, Home and Settings only. S8 adds class live and S9 adds builder and event live to `e2e/desktop/layout.spec.ts`.
+  - Global 401 handler (`src/session/Session.tsx`): acts only on `KEY_INVALID`; ignores a 401 whose request carried a key that is no longer in memory; re-reads the store and adopts a newer key if one is there; with a `workspace-key-pending` entry it verifies that key first (200 commits it, 401 deletes it and disconnects, no answer keeps both entries for the next launch and shows Connect without deleting). The client passes the key each request carried to the handler.
+  - The Settings status poller is paused while a rotation is in flight.
+  - Key redaction (`redactKeys` in shared, `redact` in Rust, same rule): any run of key characters and dashes with 16+ key characters is redacted whole, so keys glued to letters (`UK7QM…`, `keyK7QM-…`) are caught; spaced keys are runs of 4+ space-separated 4-character groups.
+  - US-004-AC5/AC6 owner steps unchanged; US-086-AC4 and US-087-AC4 accepted by the owner as unit-tested rules (LEDGER open item).

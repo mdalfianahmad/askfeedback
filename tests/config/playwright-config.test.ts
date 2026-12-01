@@ -49,10 +49,18 @@ describe('desktop Playwright suite', () => {
 
   it('US-084-AC1: desktop suite runs against vite preview of the production build', async () => {
     const cfg = (await import('../../e2e/desktop/playwright.config.ts')).default as Config;
-    expect(cfg.webServer.command).toMatch(/vite preview|npm run preview/);
-    expect(cfg.webServer.command).not.toMatch(/\bvite\s*$|npm run dev/);
-    expect(cfg.webServer.url).toContain('4173');
-    expect(cfg.webServer.reuseExistingServer).toBe(false);
+    // S6: the screens call the relay, so the suite also starts the local relay (TESTING.md section 2).
+    const servers = [cfg.webServer].flat() as Array<{ command: string; url: string; reuseExistingServer: boolean }>;
+    const preview = servers.find((w) => w.url.includes('4173'))!;
+    expect(preview.command).toMatch(/vite preview|npm run preview/);
+    expect(preview.command).not.toMatch(/\bvite\s*$|npm run dev/);
+    expect(preview.reuseExistingServer).toBe(false);
+    const relay = servers.find((w) => w.url.includes('8787'));
+    if (relay) {
+      expect(relay.command).toMatch(/npm run db:reset:local && npm run dev:relay/);
+      expect(relay.command).toContain('GOOGLE_DRIVER:fake');
+      expect(relay.command).not.toMatch(/--remote/);
+    }
     const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8'));
     expect(pkg.scripts['test:e2e:desktop']).toMatch(/^npm run build:desktop && playwright test --config e2e\/desktop/);
   });

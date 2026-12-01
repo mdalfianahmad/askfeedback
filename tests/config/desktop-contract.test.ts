@@ -93,10 +93,10 @@ describe('Tauri app config (S0 scaffold)', () => {
     expect(Number(m![1])).toBeGreaterThanOrEqual(12);
   });
 
-  it('capabilities/default.json grants the main window core defaults only', () => {
+  it('capabilities/default.json grants the main window core defaults and clipboard write only (S6: Copy key)', () => {
     const cap = JSON.parse(readFileSync(join(repo, 'apps/desktop/src-tauri/capabilities/default.json'), 'utf8'));
     expect(cap.windows).toEqual(['main']);
-    expect(cap.permissions).toEqual(['core:default']);
+    expect(cap.permissions).toEqual(['core:default', 'clipboard-manager:allow-write-text']);
   });
 
   it('fonts are bundled from @fontsource, never fetched from Google', () => {

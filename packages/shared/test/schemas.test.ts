@@ -146,3 +146,11 @@ describe('SC-9 request body schemas', () => {
     }
   });
 });
+
+describe('strict CSP (no eval) in the webviews', () => {
+  it('US-092-AC6: importing the shared schemas turns zod jitless, so parsing never probes new Function', async () => {
+    const { z } = await import('zod');
+    await import('../src/index.ts');
+    expect(z.config().jitless).toBe(true);
+  });
+});

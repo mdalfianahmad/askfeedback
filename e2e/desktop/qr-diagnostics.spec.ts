@@ -7,7 +7,8 @@ test('US-093-AC6: in a release build /dev/display has no diagnostics screen', as
     if (r.url().endsWith('.js')) scripts.push(await r.text());
   });
   await page.goto('/dev/display');
-  await expect(page.getByRole('heading', { name: 'Ask & Feedback' })).toBeVisible();
+  // The normal app renders instead (Connect, since no key is stored).
+  await expect(page.getByRole('heading', { name: 'Connect this computer' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Display diagnostics' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Display diagnostics' })).toHaveCount(0);
   const calls = await page.evaluate(() => window.__ipcCalls.map((c) => c.cmd));

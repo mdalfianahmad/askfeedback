@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { CODE_ALPHABET, KEY_LENGTH } from './codes.ts';
 import { ITEM_NAME_MAX, cleanItemName, cleanText, textLength } from './text.ts';
 
+// The desktop and phone CSPs forbid eval. Without this, zod probes `new Function` on first parse and the
+// webview reports a script-src violation even though the probe's throw is caught.
+z.config({ jitless: true });
+
 /** A string cleaned by SC-7 whose code-point length is within [min, max]. */
 const cleaned = (min: number, max: number) =>
   z
