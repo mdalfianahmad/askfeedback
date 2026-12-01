@@ -98,12 +98,48 @@ export function maskKey(input: string): string {
 }
 
 /** US-004: any key-shaped run (plain, dashed or spaced, any case) becomes `[key]` in text shown or logged. */
-// Every character normaliseKey accepts: the alphabet plus O, I and L; only U is never part of a key.
-// A chain of 4-character groups (joined by nothing, `-` or a space) holding at least 16 characters is
-// redacted whole: over-redacting a neighbouring word is safer than leaving part of a key.
-// No lookbehind: Safari 15 (macOS 12 WebKit) lacks it, so the boundary is a captured prefix.
-const KEY_CHAIN = /(^|[^0-9A-Z])((?:[0-9A-TV-Z]{4}[- ]?){3,}[0-9A-TV-Z]{4})(?![0-9A-Z])/gi;
+// Key-shaped text (US-004): a token is a maximal run of key characters (the alphabet plus O, I, L; any
+// case; only U is never part of a key) and dashes. A token holding 16 or more key characters is redacted
+// whole, so a key glued to neighbouring letters is caught. A spaced key (`K7QM 4TX9 WR2D 8HNB`) is a run of
+// at least four space-separated tokens whose inner tokens have exactly 4 characters (the first and last
+// at least 4); it is redacted whole. Over-redacting a neighbouring word is safer than leaking a key.
+// The same rule is implemented in apps/desktop/src-tauri/src/redact.rs.
+const KEY_TOKEN = /[0-9A-TV-Z-]+/gi;
+const KEY_CHARS = /[0-9A-TV-Z]/gi;
+
+function keyCharCount(token: string): number {
+  return token.match(KEY_CHARS)?.length ?? 0;
+}
 
 export function redactKeys(text: string): string {
-  return text.replace(KEY_CHAIN, (_m, prefix: string) => `${prefix}[key]`);
+  const tokens = Array.from(text.matchAll(KEY_TOKEN), (m) => ({ start: m.index, end: m.index + m[0].length, text: m[0] }));
+  const ranges: Array<[number, number]> = [];
+  const marked = tokens.map((t) => keyCharCount(t.text) >= 16);
+  tokens.forEach((t, i) => marked[i] && ranges.push([t.start, t.end]));
+  const spaced = (i: number) => !marked[i] && !tokens[i]!.text.includes('-') && tokens[i]!.text.length >= 4;
+  for (let s = 0; s < tokens.length; s++) {
+    if (!spaced(s)) continue;
+    let j = s;
+    while (
+      (j === s || tokens[j]!.text.length === 4) &&
+      j + 1 < tokens.length &&
+      tokens[j + 1]!.start === tokens[j]!.end + 1 &&
+      text[tokens[j]!.end] === ' ' &&
+      spaced(j + 1)
+    ) {
+      j += 1;
+    }
+    if (j - s + 1 >= 4) {
+      ranges.push([tokens[s]!.start, tokens[j]!.end]);
+      s = j;
+    }
+  }
+  ranges.sort((x, y) => x[0] - y[0]);
+  let out = '';
+  let at = 0;
+  for (const [from, to] of ranges) {
+    out += `${text.slice(at, from)}[key]`;
+    at = to;
+  }
+  return out + text.slice(at);
 }

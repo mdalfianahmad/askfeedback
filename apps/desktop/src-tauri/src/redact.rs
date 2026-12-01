@@ -10,56 +10,70 @@ fn is_key_char(c: char) -> bool {
     u.is_ascii() && (ALPHABET.contains(u) || matches!(u, 'O' | 'I' | 'L'))
 }
 
-/// Length in bytes of a key starting at `s`, plain or grouped by four with `-` or a space.
-fn key_at(s: &str) -> Option<usize> {
-    let mut count = 0;
-    let mut chars = s.char_indices().peekable();
-    while let Some((i, c)) = chars.next() {
-        if is_key_char(c) {
-            count += 1;
-            if count == KEY_LENGTH {
-                // Extend to the end of the alphanumeric run so a longer token is redacted whole.
-                let mut end = i + c.len_utf8();
-                for (j, d) in s[end..].char_indices() {
-                    if d.is_ascii_alphanumeric() {
-                        continue;
-                    }
-                    end += j;
-                    return Some(end);
-                }
-                return Some(s.len());
-            }
-        } else if (c == '-' || c == ' ') && count % 4 == 0 && count > 0 {
-            match chars.peek() {
-                Some(&(_, n)) if is_key_char(n) => {}
-                _ => return None,
-            }
-        } else {
-            return None;
-        }
-    }
-    None
+struct Token {
+    start: usize,
+    end: usize,
+    key_chars: usize,
+    has_dash: bool,
 }
 
+/// Same rule as `redactKeys` in packages/shared: a run of key characters and dashes holding 16 or more
+/// key characters is redacted whole (catches keys glued to neighbouring letters); a run of at least four
+/// space-separated tokens whose inner tokens have exactly 4 characters (first and last at least 4) is a
+/// spaced key and is redacted whole.
 pub fn redact(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut i = 0;
-    let mut prev_alnum = false;
-    while i < line.len() {
-        let rest = &line[i..];
-        let c = rest.chars().next().unwrap();
-        if !prev_alnum && is_key_char(c) {
-            if let Some(len) = key_at(rest) {
-                out.push_str("[key]");
-                i += len;
-                prev_alnum = false;
+    let mut tokens: Vec<Token> = Vec::new();
+    let mut current: Option<Token> = None;
+    for (i, c) in line.char_indices() {
+        if is_key_char(c) || c == '-' {
+            let t = current.get_or_insert(Token { start: i, end: i, key_chars: 0, has_dash: false });
+            t.end = i + c.len_utf8();
+            if c == '-' {
+                t.has_dash = true;
+            } else {
+                t.key_chars += 1;
+            }
+        } else if let Some(t) = current.take() {
+            tokens.push(t);
+        }
+    }
+    if let Some(t) = current.take() {
+        tokens.push(t);
+    }
+
+    let marked: Vec<bool> = tokens.iter().map(|t| t.key_chars >= KEY_LENGTH).collect();
+    let mut ranges: Vec<(usize, usize)> = tokens.iter().zip(&marked).filter(|(_, m)| **m).map(|(t, _)| (t.start, t.end)).collect();
+    let spaced = |i: usize| !marked[i] && !tokens[i].has_dash && tokens[i].end - tokens[i].start >= 4;
+    let len = |i: usize| tokens[i].end - tokens[i].start;
+    let mut s = 0;
+    while s < tokens.len() {
+        if spaced(s) {
+            let mut j = s;
+            while (j == s || len(j) == 4)
+                && j + 1 < tokens.len()
+                && tokens[j + 1].start == tokens[j].end + 1
+                && line.as_bytes()[tokens[j].end] == b' '
+                && spaced(j + 1)
+            {
+                j += 1;
+            }
+            if j - s + 1 >= 4 {
+                ranges.push((tokens[s].start, tokens[j].end));
+                s = j + 1;
                 continue;
             }
         }
-        out.push(c);
-        prev_alnum = c.is_ascii_alphanumeric();
-        i += c.len_utf8();
+        s += 1;
     }
+    ranges.sort();
+    let mut out = String::with_capacity(line.len());
+    let mut at = 0;
+    for (from, to) in ranges {
+        out.push_str(&line[at..from]);
+        out.push_str("[key]");
+        at = to;
+    }
+    out.push_str(&line[at..]);
     out
 }
 
