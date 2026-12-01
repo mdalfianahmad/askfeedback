@@ -96,17 +96,17 @@ describe('US-093 CI pipeline', () => {
 
   it('US-093-AC2: when the Playwright job fails it uploads the wrangler debug logs and the Playwright test results', () => {
     const wf = load();
-    const [[name, job]] = jobRunning(wf, 'npm run test:e2e:audience');
-    const upload = (job.steps ?? []).find((s) => s.uses?.startsWith('actions/upload-artifact')) as
-      | (Step & { if?: string; with?: { path?: string; 'if-no-files-found'?: string } })
-      | undefined;
+    const matches = jobRunning(wf, 'npm run test:e2e:audience');
+    expect(matches).toHaveLength(1);
+    const [name, job] = matches[0]!;
+    const steps: Array<Step & { if?: string; with?: { path?: string } }> = job.steps ?? [];
+    const upload = steps.find((s) => s.uses?.startsWith('actions/upload-artifact'));
     expect(upload, `${name} has an upload-artifact step`).toBeDefined();
     expect(upload!.if).toBe('failure()');
     const paths = (upload!.with?.path ?? '').split('\n').map((p) => p.trim()).filter(Boolean);
     expect(paths).toContain('~/.config/.wrangler/logs');
     expect(paths).toContain('test-results');
     // The upload comes after the test steps, so a failing run has its evidence ready.
-    const steps = job.steps ?? [];
     expect(steps.indexOf(upload!)).toBeGreaterThan(steps.findIndex((s) => (s.run ?? '').includes('npm run test:e2e:audience')));
   });
 
