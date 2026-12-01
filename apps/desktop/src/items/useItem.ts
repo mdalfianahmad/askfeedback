@@ -6,6 +6,7 @@ import { usePoller } from '../api/usePoller.ts';
 import { DELETED_ELSEWHERE, homeNotice } from '../home/homeNotice.ts';
 import { loadHome } from '../home/cache.ts';
 import { useReportPoll } from '../banners/Connectivity.tsx';
+import { qrClose } from '../native/qrSession.ts';
 import { useSession } from '../session/Session.tsx';
 import { getItem } from './itemsApi.ts';
 import type { ItemSummary } from './types.ts';
@@ -22,9 +23,10 @@ export function useItem(itemId: string) {
   const notFound = poll.error instanceof ApiError && poll.error.status === 404;
   useEffect(() => {
     if (!notFound) return;
+    qrClose(itemId).catch(() => {});
     homeNotice.set(DELETED_ELSEWHERE);
     navigate({ name: 'home' });
-  }, [notFound, navigate]);
+  }, [notFound, navigate, itemId]);
   const item: ItemSummary | undefined = local && local.base === poll.data ? local.item : poll.data;
   return {
     item,

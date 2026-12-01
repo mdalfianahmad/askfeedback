@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { mockClassFeed, openSeededClass, question } from './class-helpers.ts';
 
 // US-086-AC2 at the minimum window size. Builder and live screens arrive in S8/S9 and add themselves here.
 test.use({ viewport: { width: 1024, height: 640 }, storedKey: 'K7QM4TX9WR2D8HNB' });
@@ -86,4 +87,35 @@ test.describe('Connect', () => {
     await page.getByRole('tab', { name: 'Start a new workspace' }).click();
     await noPreview(page, 'Connect new');
   });
+});
+
+// S8: the class live screen (US-086-AC2/AC3 carried from S6/S7).
+const classFeed = (open: boolean) => ({ open, stopReason: null, questions: Array.from({ length: 12 }, (_, i) => question(i + 1)) });
+
+test('US-086-AC2: at 1024×640 every control on the class live screen, open and stopped, is reachable and nothing scrolls sideways', async ({ page }) => {
+  await mockClassFeed(page, classFeed(true));
+  await openSeededClass(page);
+  await expect(page.getByTestId('bubble').first()).toBeVisible();
+  await assertReachable(page, 'Class live (open)');
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('menuitem', { name: /^Rename/ })).toBeVisible();
+  await assertReachable(page, 'Class live More menu');
+});
+
+test('US-086-AC2: the stopped class live screen with its banner is reachable at 1024×640', async ({ page }) => {
+  await mockClassFeed(page, classFeed(false));
+  await openSeededClass(page);
+  await expect(page.getByText(/Session stopped\./)).toBeVisible();
+  await assertReachable(page, 'Class live (stopped)');
+});
+
+test('US-086-AC3: no text starting "Preview:" on the class live screen, open or stopped', async ({ page }) => {
+  const feed = classFeed(true);
+  await mockClassFeed(page, feed);
+  await openSeededClass(page);
+  await expect(page.getByTestId('bubble').first()).toBeVisible();
+  await noPreview(page, 'Class live (open)');
+  feed.open = false;
+  await expect(page.getByText(/Session stopped\./)).toBeVisible({ timeout: 10_000 });
+  await noPreview(page, 'Class live (stopped)');
 });

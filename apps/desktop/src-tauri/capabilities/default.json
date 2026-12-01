@@ -1,12 +1,20 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: Tauri core defaults and clipboard write (Copy key, US-001-AC4 and US-007-AC4). No clipboard read.",
+  "description": "Main window: Tauri core defaults, clipboard write (Copy key, US-001-AC4 and US-007-AC4) and opening Google spreadsheet links only (US-031-AC3). No clipboard read.",
   "windows": [
     "main"
   ],
   "permissions": [
     "core:default",
-    "clipboard-manager:allow-write-text"
+    "clipboard-manager:allow-write-text",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://docs.google.com/spreadsheets/*"
+        }
+      ]
+    }
   ]
 }
