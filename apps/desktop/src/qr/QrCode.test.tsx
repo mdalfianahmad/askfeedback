@@ -39,16 +39,16 @@ describe('US-034 QR content is permanent', () => {
     const svg = renderSvg(`https://ask.example.org/c/${CLASS_CODE}`);
     const m = svgToMatrix(svg);
     expect(m.quiet).toBe(4);
-    // version 2 for this URL at level M: 25 modules
-    expect(m.size).toBe(25);
-    expect(svg.getAttribute('viewBox')).toBe('-4 -4 33 33');
+    // version 3 for this URL at level M: 29 modules, as on boards B3/B4
+    expect(m.size).toBe(29);
+    expect(svg.getAttribute('viewBox')).toBe('-4 -4 37 37');
     const bg = svg.querySelector('rect');
     expect(bg?.getAttribute('fill')).toBe('#fff');
-    expect([bg?.getAttribute('x'), bg?.getAttribute('y'), bg?.getAttribute('width')]).toEqual(['-4', '-4', '33']);
+    expect([bg?.getAttribute('x'), bg?.getAttribute('y'), bg?.getAttribute('width')]).toEqual(['-4', '-4', '37']);
     expect(svg.querySelector('path')?.getAttribute('fill')).toBe('#000');
     expect(svg.getAttribute('shape-rendering')).toBe('crispEdges');
     // finder pattern corners are dark, the quiet zone has no modules
-    expect(m.dark[0][0] && m.dark[0][24] && m.dark[24][0]).toBe(true);
+    expect(m.dark[0][0] && m.dark[0][28] && m.dark[28][0]).toBe(true);
     const d = svg.querySelector('path')?.getAttribute('d') ?? '';
     expect(d).not.toMatch(/M-/);
   });
