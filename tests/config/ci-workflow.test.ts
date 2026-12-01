@@ -76,6 +76,8 @@ describe('US-093 CI pipeline', () => {
     const coverage = jobRunning(wf, 'npm run coverage');
     expect(coverage, 'coverage').toHaveLength(1);
     expect(coverage[0]![1]['continue-on-error'], 'coverage report does not block').toBe(true);
+    const step = (coverage[0]![1].steps ?? []).find((s) => s.run?.includes('npm run coverage')) as Step & { 'continue-on-error'?: boolean };
+    expect(step['continue-on-error'], 'coverage step never turns the check red').toBe(true);
   });
 
   it('US-093-AC2: Node 22, npm ci, and npm, Rust and Playwright caches', () => {
