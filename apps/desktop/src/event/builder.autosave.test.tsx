@@ -125,6 +125,22 @@ describe('US-045 autosave', () => {
     expect(await screen.findByText('All changes saved')).toBeTruthy();
   });
 
+  it('US-045-AC3: after a save the next PUT carries the version the relay returned (1, then 2, then 3)', async () => {
+    const fs = formState();
+    const { h } = await openEventCard(fs);
+    for (const t of ['One', 'Two', 'Three']) {
+      type(title(), t);
+      await advance(900);
+      expect(await screen.findByText('All changes saved')).toBeTruthy();
+    }
+    expect(bodies(h).map((b) => [b.title, b.version])).toEqual([
+      ['One', 1],
+      ['Two', 2],
+      ['Three', 3],
+    ]);
+    expect(fs.form.version).toBe(4);
+  });
+
   it('US-045-AC5: keystrokes made while a PUT is in flight are sent as one value after 600 ms of quiet, never as a partial value', async () => {
     const fs = formState();
     const gate = holdFirst(fs);
