@@ -1,7 +1,7 @@
 // Header of every item screen: "All classes and events", the title with inline rename, and the More menu
 // (Rename, Archive, Delete with their confirmations). S8 and S9 build their screens around it.
 import { ITEM_NAME_MAX, cleanItemName, textLength } from '@askfeedback/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { useConnectivity } from '../banners/Connectivity.tsx';
@@ -21,11 +21,17 @@ export interface ItemHeaderProps {
   /** The name to show: the item's, or the cached one. */
   title: string | null;
   onRenamed?: (item: ItemSummary) => void;
+  /** Above the title (kind tag, status). */
+  above?: ReactNode;
+  /** Between the title and More, so the tab order is back, actions, More. */
+  actions?: ReactNode;
+  /** Below the title (subtitle). */
+  below?: ReactNode;
 }
 
 type Confirm = 'archive' | 'delete' | null;
 
-export function ItemHeader({ item, title, onRenamed }: ItemHeaderProps) {
+export function ItemHeader({ item, title, onRenamed, above, actions, below }: ItemHeaderProps) {
   const { navigate, api } = useSession();
   const { needsServer } = useConnectivity();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -110,6 +116,7 @@ export function ItemHeader({ item, title, onRenamed }: ItemHeaderProps) {
       >
         All classes and events
       </a>
+      {above}
       <div className="item-title-row">
         {renaming ? (
           <div className="rename-row">
@@ -143,6 +150,7 @@ export function ItemHeader({ item, title, onRenamed }: ItemHeaderProps) {
             {name || ' '}
           </h1>
         )}
+        {actions}
         <div className="more" ref={menuRef} onKeyDown={(e) => e.key === 'Escape' && setMenuOpen(false)}>
           <button type="button" className="btn-secondary" aria-haspopup="menu" aria-expanded={menuOpen} disabled={!item} onClick={() => setMenuOpen((o) => !o)}>
             More
@@ -193,6 +201,7 @@ export function ItemHeader({ item, title, onRenamed }: ItemHeaderProps) {
           ) : null}
         </div>
       </div>
+      {below}
       {item?.spreadsheetState === 'missing' ? (
         <div className="sheet-missing">
           <Banner variant="amber">{SHEET_MISSING}</Banner>

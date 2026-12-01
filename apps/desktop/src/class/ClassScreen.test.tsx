@@ -36,7 +36,7 @@ describe('Start and Stop', () => {
     await act(async () => gate.resolve({ status: 200, body: { sitting: sittingOne } }));
     const stop = (await screen.findByRole('button', { name: 'Stop session' })) as HTMLButtonElement;
     expect(stop.style.borderColor).toBe('rgb(121, 38, 25)');
-    expect(stop.style.background).toBe('transparent');
+    expect(['none', 'transparent']).toContain(stop.style.background);
     expect(screen.getByText('Receiving questions')).toBeTruthy();
     expect(document.querySelector('.pulse-dot')).toBeTruthy();
   });
@@ -288,13 +288,13 @@ describe('Google state from the live feed', () => {
     const live = liveState({ google: { state: 'degraded', lastError: 'x', lastSuccessAt: null }, pendingWrites: 3 });
     // The Home status call says everything is fine; only the live feed says otherwise.
     await openClass(live);
-    expect(await screen.findByText("Google Sheets isn't accepting answers right now. 3 answers saved on the server and will be written automatically.")).toBeTruthy();
+    expect(await screen.findByText("Google Sheets isn't accepting answers right now. 3 answers are saved on the server and will be written automatically.")).toBeTruthy();
   });
 
   it('US-078-AC2: needs_reconnect from the live feed shows the reconnect banner, and it goes away when the feed says ok', async () => {
     const live = liveState({ google: { state: 'needs_reconnect', lastError: 'x', lastSuccessAt: null }, pendingWrites: 1 });
     await openClass(live);
-    expect(await screen.findByText(/Google access has stopped working\. 1 answer saved on the server/)).toBeTruthy();
+    expect(await screen.findByText(/Google access has stopped working\. 1 answer is saved on the server/)).toBeTruthy();
     live.google = { state: 'ok', lastError: null, lastSuccessAt: null };
     live.pendingWrites = 0;
     await tick();

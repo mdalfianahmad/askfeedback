@@ -53,6 +53,9 @@ export function relay(state: RelayState): FetchHandler {
       return { status: 200, body: { items: archived ? state.archived : state.items, archivedCount: state.archived.length } };
     }
     if (path === '/api/status') return state.status;
+    // Item screens poll the live feed (S8); the default answer is a class that never ran.
+    if (/^\/api\/items\/[^/]+\/live$/.test(path))
+      return { status: 200, body: { open: false, sitting: null, count: 0, lastAt: null, questions: [], hiddenIds: [], cursor: 0, pendingWrites: 0, google: { state: 'fake', lastError: null, lastSuccessAt: null } } };
     const one = /^\/api\/items\/([^/]+)$/.exec(path);
     if (one) {
       const all = [...state.items, ...state.archived];
