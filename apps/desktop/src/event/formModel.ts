@@ -37,3 +37,56 @@ export function toBody(d: Draft, version: number): FormBody {
     questions: d.questions.map((q) => ({ id: q.id, text: q.text, type: q.type, required: q.required, options: q.options })),
   };
 }
+
+export const FORM_MAX_QUESTIONS = 30;
+export const LIMIT_NOTE = 'Up to 30 questions.';
+
+export const TYPE_LABELS: Record<QuestionType, string> = {
+  short: 'Short answer',
+  paragraph: 'Paragraph',
+  multiple_choice: 'Multiple choice',
+  checkboxes: 'Checkboxes',
+};
+export const TYPE_ORDER: readonly QuestionType[] = ['short', 'paragraph', 'multiple_choice', 'checkboxes'];
+
+/** A fresh question ID. The relay keeps IDs it knows and replaces the rest. */
+export function newQuestionId(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return 'fqn_' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** US-041-AC1: appended at the end. */
+export function addQuestion(d: Draft): { draft: Draft; id: string } {
+  const q: DraftQuestion = { id: newQuestionId(), text: 'Untitled question', type: 'short', required: false, options: [] };
+  return { draft: { ...d, questions: [...d.questions, q] }, id: q.id };
+}
+
+/** US-041-AC3: a copy directly below, with a new ID. */
+export function duplicateAt(d: Draft, index: number): { draft: Draft; id: string } {
+  const src = d.questions[index]!;
+  const copy: DraftQuestion = { ...src, id: newQuestionId(), options: [...src.options] };
+  const questions = [...d.questions];
+  questions.splice(index + 1, 0, copy);
+  return { draft: { ...d, questions }, id: copy.id };
+}
+
+/** US-041-AC4: removes one question; `next` is the previous one's ID, or the next one's if it was first. */
+export function removeAt(d: Draft, index: number): { draft: Draft; removed: DraftQuestion; next: string | null } {
+  const questions = d.questions.filter((_, i) => i !== index);
+  const neighbour = questions[index - 1] ?? questions[index] ?? null;
+  return { draft: { ...d, questions }, removed: d.questions[index]!, next: neighbour?.id ?? null };
+}
+
+/** US-041-AC4: Undo puts the question back at its old position. */
+export function insertAt(d: Draft, index: number, q: DraftQuestion): Draft {
+  const questions = [...d.questions];
+  questions.splice(Math.min(index, questions.length), 0, q);
+  return { ...d, questions };
+}
+
+export function updateQuestion(d: Draft, id: string, fn: (q: DraftQuestion) => DraftQuestion): Draft {
+  return { ...d, questions: d.questions.map((q) => (q.id === id ? fn(q) : q)) };
+}
+
+export const isChoice = (t: QuestionType): boolean => t === 'multiple_choice' || t === 'checkboxes';

@@ -84,7 +84,7 @@ describe('US-041 add, edit, delete and duplicate questions', () => {
     type(editorsIn(card(2))!, 'Changed copy');
     select(1);
     expect(card(2).textContent).toContain('2. Changed copy');
-    expect(editorsIn(card(1))).toBeNull();
+    expect(editorsIn(card(2))).toBeNull();
     expect(textOf(1)).toBe('What did you enjoy most about the evening?');
   });
 
@@ -100,6 +100,9 @@ describe('US-041 add, edit, delete and duplicate questions', () => {
     expect(screen.queryByText(/Question deleted\./)).toBeTruthy();
     fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
     expect(cards()).toHaveLength(5);
+    expect(selected()).toBe(3);
+    expect(textOf(3)).toBe('Which parts did you attend?');
+    select(1);
     expect(card(3).textContent).toContain('3. Which parts did you attend?');
     expect(card(3).textContent).toContain('3 options');
     expect(screen.queryByText(/Question deleted\./)).toBeNull();
@@ -131,12 +134,13 @@ describe('US-041 add, edit, delete and duplicate questions', () => {
     await openEventCard(formState());
     select(1);
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    select(1);
+    expect(selected()).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(cards()).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(cards()).toHaveLength(4);
-    expect(card(1).textContent).toContain('1. How did you hear about this event?');
+    expect(textOf(1)).toBe('How did you hear about this event?');
+    expect(card(2).textContent).toContain('2. Which parts did you attend?');
   });
 
   it('US-041-AC5: with no questions the list says "No questions yet. Add your first question."', async () => {
