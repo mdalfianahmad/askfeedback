@@ -48,7 +48,7 @@ describe('US-034 QR content is permanent', () => {
     expect(svg.querySelector('path')?.getAttribute('fill')).toBe('#000');
     expect(svg.getAttribute('shape-rendering')).toBe('crispEdges');
     // finder pattern corners are dark, the quiet zone has no modules
-    expect(m.dark[0][0] && m.dark[0][28] && m.dark[28][0]).toBe(true);
+    expect(m.dark[0]?.[0] && m.dark[0]?.[28] && m.dark[28]?.[0]).toBe(true);
     const d = svg.querySelector('path')?.getAttribute('d') ?? '';
     expect(d).not.toMatch(/M-/);
   });
