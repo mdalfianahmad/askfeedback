@@ -103,7 +103,7 @@ export function ClassPage({ item, code }: { item: PublicItem; code: string }) {
         setFailure({ title: 'Not sent.', message: "You're sending a lot. Wait a minute, then tap Send again." });
         break;
       case 'server':
-        setFailure({ title: 'Not sent.', message: 'The server had a problem. Your question is still here. Tap Send again in a moment.', technical: `Error: server returned ${result.status}` });
+        setFailure({ title: 'Not sent.', message: 'No connection. Your question is still here. Tap Send again when you are back online.', technical: `Error: server returned ${result.status}` });
         break;
       default:
         setFailure({ title: 'Not sent.', message: result.kind === 'rejected' ? result.message : 'Try again.' });

@@ -153,7 +153,7 @@ export function EventPage({ item, code, onReload }: { item: PublicItem; code: st
         setFailure({ message: "You're sending a lot. Wait a minute, then tap Submit again." });
         break;
       case 'server':
-        setFailure({ message: 'The server had a problem. Your answers are still here. Tap Submit again in a moment.', technical: `Error: server returned ${result.status}` });
+        setFailure({ message: 'No connection. Your answers are still here. Tap Submit again when you are back online.', technical: `Error: server returned ${result.status}` });
         break;
       default:
         setFailure({ message: result.kind === 'rejected' ? result.message : 'Try again.' });
