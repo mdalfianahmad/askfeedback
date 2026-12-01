@@ -8,6 +8,10 @@ import { createWorkspace } from './routes/workspace.ts';
 
 export const app = new Hono<AppEnv>();
 
+// SC-9 CORS for host routes (public routes are same-origin). Runs first so that guard responses
+// (500 MISCONFIGURED) also carry the origin header and the desktop can read them.
+app.use('*', cors);
+
 // US-088: every request is refused while the configuration is dangerous.
 app.use('*', async (c, next) => {
   const problems = configProblems(c.env);
@@ -17,9 +21,6 @@ app.use('*', async (c, next) => {
   }
   await next();
 });
-
-// SC-9 CORS for host routes (public routes are same-origin).
-app.use('*', cors);
 
 // Harness route for the smoke tests and the e2e web server readiness check. Returns no data.
 app.get('/api/health', (c) => c.json({ ok: true }));
