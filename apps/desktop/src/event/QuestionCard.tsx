@@ -1,6 +1,6 @@
 // One question card (B5). Unselected: "n. text", asterisk, type, "k options". Selected: the editors.
-import { clipToLimit, optionCountLabel } from '@askfeedback/shared';
-import { OPTIONS_MAX, OPTION_MAX, TYPE_LABELS, TYPE_ORDER, hasDuplicateOptions, isChoice, switchType, type DraftQuestion } from './formModel.ts';
+import { cleanText, clipToLimit, hasDuplicateOptions, optionCountLabel } from '@askfeedback/shared';
+import { OPTIONS_MAX, OPTION_MAX, TYPE_LABELS, TYPE_ORDER, isChoice, switchType, type DraftQuestion } from './formModel.ts';
 
 export const TEXT_MISSING = 'Add the question text.';
 export const QUESTION_MAX = 300;
@@ -32,7 +32,7 @@ export interface QuestionCardProps {
 }
 
 export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, onDelete, canDuplicate, limitNote, onMove, canMoveUp, canMoveDown, onDragStart, onDragEnd, onDropHere, frozen = false, readOnly = false, invalid = false }: QuestionCardProps) {
-  const empty = q.text.trim() === '';
+  const empty = cleanText(q.text) === '';
   const dup = isChoice(q.type) && hasDuplicateOptions(q.options);
   if (readOnly) {
     return (

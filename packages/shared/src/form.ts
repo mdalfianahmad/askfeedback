@@ -24,6 +24,18 @@ export interface FormStartProblem {
   rule: FormStartRule;
 }
 
+/** SC-6: two non-empty options that match after cleaning, ignoring case (empty options are a different problem). */
+export function hasDuplicateOptions(options: readonly string[]): boolean {
+  const seen = new Set<string>();
+  for (const option of options) {
+    const key = cleanText(option).toLowerCase();
+    if (key === '') continue;
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
+}
+
 /** SC-6: the first rule a form breaks at Start, or null. An empty form is FORM_EMPTY, checked separately. */
 export function formStartProblem(questions: readonly FormQuestionData[]): FormStartProblem | null {
   for (let i = 0; i < questions.length; i++) {

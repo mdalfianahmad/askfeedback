@@ -110,18 +110,6 @@ export function switchType(q: DraftQuestion, to: QuestionType): DraftQuestion {
   return { ...q, type: to };
 }
 
-/** US-043-AC4: two non-empty options that match after trimming, ignoring case. */
-export function hasDuplicateOptions(options: readonly string[]): boolean {
-  const seen = new Set<string>();
-  for (const o of options) {
-    const key = cleanText(o).toLowerCase();
-    if (key === '') continue;
-    if (seen.has(key)) return true;
-    seen.add(key);
-  }
-  return false;
-}
-
 /** US-042-AC2: the question at `from` takes the place of the one at `to`; the others shift. */
 export function moveTo(d: Draft, from: number, to: number): Draft {
   if (from === to || from < 0 || to < 0 || from >= d.questions.length || to >= d.questions.length) return d;
