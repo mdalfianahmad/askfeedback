@@ -26,6 +26,8 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_clipboard_manager::init())
+        // US-031: opens spreadsheet links; its capability is scoped to https://docs.google.com/spreadsheets/*.
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             if let Some(main) = app.get_webview_window("main") {
                 windows::restore_main(&main);

@@ -99,7 +99,7 @@ export function ClassScreen({ itemId }: { itemId: string }) {
               </div>
               <StartStopButton itemId={itemId} open={open} onStarted={() => live.reset()} onStopped={() => live.refresh()} />
               <ShowQrButton />
-              <OpenSpreadsheetButton />
+              <OpenSpreadsheetButton item={item} />
             </div>
           }
         />
