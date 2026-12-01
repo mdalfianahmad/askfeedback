@@ -25,6 +25,14 @@ export interface TestHooks {
   codeGen?: () => string;
   /** Called with each statement index of a multi-statement batch; true injects a failing statement there. */
   batchFault?: (index: number) => boolean;
+  /** Awaited after the key check passes, before the handler (lets a test force two requests to race). */
+  afterKeyCheck?: () => Promise<void>;
+}
+
+/** Hono generics for every handler: bindings plus the key hash set by requireKey. */
+export interface AppEnv {
+  Bindings: Env;
+  Variables: { keyHash: string };
 }
 
 export const isDevelopment = (env: Env): boolean => env.ENVIRONMENT === 'development';
@@ -37,5 +45,6 @@ export function testHooks(env: Env): TestHooks {
     clock: h.clock && typeof h.clock.now === 'function' ? h.clock : undefined,
     codeGen: typeof h.codeGen === 'function' ? h.codeGen : undefined,
     batchFault: typeof h.batchFault === 'function' ? h.batchFault : undefined,
+    afterKeyCheck: typeof h.afterKeyCheck === 'function' ? h.afterKeyCheck : undefined,
   };
 }

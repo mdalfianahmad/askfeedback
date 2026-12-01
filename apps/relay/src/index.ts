@@ -1,9 +1,12 @@
 import { Hono } from 'hono';
 import { configProblems } from './config.ts';
-import type { Env } from './env.ts';
+import { cors } from './cors.ts';
+import type { AppEnv } from './env.ts';
 import { MESSAGES, fail } from './errors.ts';
+import { registerHostRoutes } from './routes/table.ts';
+import { createWorkspace } from './routes/workspace.ts';
 
-export const app = new Hono<{ Bindings: Env }>();
+export const app = new Hono<AppEnv>();
 
 // US-088: every request is refused while the configuration is dangerous.
 app.use('*', async (c, next) => {
@@ -15,9 +18,24 @@ app.use('*', async (c, next) => {
   await next();
 });
 
-// Harness route for the smoke tests and the e2e web server readiness check.
+// SC-9 CORS for host routes (public routes are same-origin).
+app.use('*', cors);
+
+// Harness route for the smoke tests and the e2e web server readiness check. Returns no data.
 app.get('/api/health', (c) => c.json({ ok: true }));
 
+// The one keyless write: creating the workspace (US-001, US-011).
+app.post('/api/workspace', createWorkspace);
+
+// Every host route, behind requireKey.
+registerHostRoutes(app);
+
 app.notFound((c) => fail(c, 404, 'NOT_FOUND', MESSAGES.NOT_FOUND));
+
+app.onError((err, c) => {
+  // Error names and messages only: bound values (keys, names) never appear in D1 error text.
+  console.error(`unhandled ${err.name}: ${err.message}`);
+  return fail(c, 500, 'INTERNAL', MESSAGES.INTERNAL);
+});
 
 export default app;
