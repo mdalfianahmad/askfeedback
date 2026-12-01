@@ -93,10 +93,14 @@ describe('Tauri app config (S0 scaffold)', () => {
     expect(Number(m![1])).toBeGreaterThanOrEqual(12);
   });
 
-  it('capabilities/default.json grants the main window core defaults and clipboard write only (S6: Copy key)', () => {
+  it('capabilities/default.json grants the main window core defaults, clipboard write (S6: Copy key) and opening Google spreadsheet links only (S8: US-031-AC3)', () => {
     const cap = JSON.parse(readFileSync(join(repo, 'apps/desktop/src-tauri/capabilities/default.json'), 'utf8'));
     expect(cap.windows).toEqual(['main']);
-    expect(cap.permissions).toEqual(['core:default', 'clipboard-manager:allow-write-text']);
+    expect(cap.permissions).toEqual([
+      'core:default',
+      'clipboard-manager:allow-write-text',
+      { identifier: 'opener:allow-open-url', allow: [{ url: 'https://docs.google.com/spreadsheets/*' }] },
+    ]);
   });
 
   it('fonts are bundled from @fontsource, never fetched from Google', () => {

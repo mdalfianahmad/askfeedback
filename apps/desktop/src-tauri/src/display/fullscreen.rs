@@ -1,6 +1,6 @@
 //! `qr_fullscreen` / `qr_exit_fullscreen`, the watcher thread and the `qr-fullscreen-changed` event.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -45,8 +45,53 @@ struct Active {
     watch: u64,
 }
 
+
+/// Labels whose strategies are running right now. A second `qr_fullscreen` for the same label is refused
+/// until the first finishes, so two threads never drive one window or overwrite its saved exit bounds.
+#[derive(Default)]
+pub struct EnterGate {
+    entering: Mutex<HashSet<String>>,
+}
+
+/// Holds a label for the length of one run; dropping it (normal return, early `?`, panic) frees the label.
+pub struct EnterGuard<'a> {
+    gate: &'a EnterGate,
+    label: String,
+}
+
+impl Drop for EnterGuard<'_> {
+    fn drop(&mut self) {
+        self.gate
+            .entering
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&self.label);
+    }
+}
+
+impl EnterGate {
+    /// A guard when the caller may run the strategies; None when a run is already in progress.
+    pub fn try_begin(&self, label: &str) -> Option<EnterGuard<'_>> {
+        let fresh = self
+            .entering
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(label.to_string());
+        fresh.then(|| EnterGuard { gate: self, label: label.to_string() })
+    }
+}
+
+/// The guarded entry point `enter` runs through: `run` executes only if no run for `label` is in progress.
+pub fn enter_with<T>(gate: &EnterGate, label: &str, run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    let Some(_guard) = gate.try_begin(label) else {
+        return Err("fullscreen is already starting".to_string());
+    };
+    run()
+}
+
 #[derive(Default)]
 pub struct DisplayState {
+    pub gate: EnterGate,
     active: Mutex<HashMap<String, Active>>,
     pub log: Mutex<DisplayLog>,
     next_watch: AtomicU64,
@@ -89,6 +134,15 @@ fn record(app: &AppHandle<impl Runtime>, lines: Vec<String>) {
 /// Runs the strategies for `label` on the chosen target. Blocking: call off the main thread.
 pub fn enter<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<FullscreenResult, String> {
     let window = qr_window(app, label)?;
+    // Marked "entering" before anything runs: a second call during the ~2.4 s of strategies is refused.
+    enter_with(&app.state::<DisplayState>().gate, label, || enter_inner(app, label, window))
+}
+
+fn enter_inner<R: Runtime>(
+    app: &AppHandle<R>,
+    label: &str,
+    window: WebviewWindow<R>,
+) -> Result<FullscreenResult, String> {
     // Already fullscreen: report it, never re-run (that would overwrite the saved prior bounds).
     if let Some(a) = app
         .state::<DisplayState>()
@@ -301,4 +355,69 @@ fn spawn_watcher<R: Runtime>(
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// @covers US-035-AC1
+    #[test]
+    fn s1_review_gate_is_per_label_and_frees_on_drop() {
+        let g = EnterGate::default();
+        let first = g.try_begin("qr-a");
+        assert!(first.is_some());
+        assert!(g.try_begin("qr-a").is_none());
+        assert!(g.try_begin("qr-b").is_some(), "another window is independent");
+        drop(first);
+        assert!(g.try_begin("qr-a").is_some());
+    }
+
+    /// @covers US-035-AC1
+    #[test]
+    fn s1_review_overlapping_enters_for_one_label_run_once_and_keep_the_first_exit_rect() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::{Arc, Barrier};
+        let gate = Arc::new(EnterGate::default());
+        let saved: Arc<Mutex<Option<u32>>> = Arc::new(Mutex::new(None));
+        let ran = Arc::new(AtomicUsize::new(0));
+        let started = Arc::new(Barrier::new(2));
+        let release = Arc::new(Barrier::new(2));
+        let first = {
+            let (gate, saved, ran, started, release) = (gate.clone(), saved.clone(), ran.clone(), started.clone(), release.clone());
+            std::thread::spawn(move || {
+                enter_with(&gate, "qr-a", || {
+                    ran.fetch_add(1, Ordering::SeqCst);
+                    started.wait(); // the strategies are running now
+                    release.wait(); // ...until the second call has been refused
+                    *saved.lock().unwrap() = Some(111); // the prior bounds this run read back
+                    Ok(())
+                })
+            })
+        };
+        started.wait();
+        let second = enter_with(&gate, "qr-a", || {
+            ran.fetch_add(1, Ordering::SeqCst);
+            *saved.lock().unwrap() = Some(999); // would overwrite the exit rect
+            Ok(())
+        });
+        release.wait();
+        assert!(first.join().unwrap().is_ok());
+        assert!(second.is_err(), "the overlapping call is refused");
+        assert_eq!(ran.load(Ordering::SeqCst), 1, "its strategies never ran");
+        assert_eq!(*saved.lock().unwrap(), Some(111), "the saved exit rect is the first run's");
+    }
+
+    /// @covers US-035-AC1
+    #[test]
+    fn s1_review_a_failed_or_panicking_run_does_not_leave_the_label_locked() {
+        let gate = EnterGate::default();
+        assert!(enter_with::<()>(&gate, "qr-a", || Err("no display found".into())).is_err());
+        assert!(enter_with(&gate, "qr-a", || Ok(1)).is_ok(), "after an Err the label is free");
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = enter_with::<()>(&gate, "qr-a", || panic!("strategy panicked"));
+        }));
+        assert!(caught.is_err());
+        assert!(enter_with(&gate, "qr-a", || Ok(2)).is_ok(), "after a panic the label is free");
+    }
 }

@@ -143,3 +143,8 @@ export function redactKeys(text: string): string {
   }
   return out + text.slice(at);
 }
+
+/** SC-1: the address printed in a QR code, `<publicBaseUrl>/c/<code>` or `/f/<code>`. */
+export function itemUrl(base: string, kind: ItemKind, code: string): string {
+  return `${base.replace(/\/+$/, '')}/${kind === 'class' ? 'c' : 'f'}/${code}`;
+}
