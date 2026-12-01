@@ -138,11 +138,21 @@ export class FakeSheetsDriver implements SheetsDriver {
     await this.gate('ensureTab');
     const tabs = await this.tabs(spreadsheetId);
     const title = nextFreeTitle(desiredTitle, new Set(tabs.map((t) => t.title)));
-    const sheetId = Math.max(0, ...tabs.map((t) => t.sheet_id)) + 1;
-    await this.db
-      .prepare('INSERT INTO fake_sheets (spreadsheet_id, sheet_id, title, cells_json, meta_json) VALUES (?, ?, ?, ?, ?)')
-      .bind(spreadsheetId, sheetId, title, JSON.stringify({ '1': header }), JSON.stringify({ type: 'tab', frozenRows: 1 }))
-      .run();
+    // Like Google, a sheetId is never given out twice, even after its tab was deleted.
+    const meta = await this.db
+      .prepare('SELECT meta_json FROM fake_sheets WHERE spreadsheet_id = ? AND sheet_id = ?')
+      .bind(spreadsheetId, SPREADSHEET_SHEET)
+      .first<{ meta_json: string }>();
+    const sheetMeta = JSON.parse(meta!.meta_json) as { lastSheetId?: number };
+    const sheetId = Math.max(sheetMeta.lastSheetId ?? 0, ...tabs.map((t) => t.sheet_id)) + 1;
+    await this.db.batch([
+      this.db
+        .prepare('INSERT INTO fake_sheets (spreadsheet_id, sheet_id, title, cells_json, meta_json) VALUES (?, ?, ?, ?, ?)')
+        .bind(spreadsheetId, sheetId, title, JSON.stringify({ '1': header }), JSON.stringify({ type: 'tab', frozenRows: 1 })),
+      this.db
+        .prepare('UPDATE fake_sheets SET meta_json = ? WHERE spreadsheet_id = ? AND sheet_id = ?')
+        .bind(JSON.stringify({ ...sheetMeta, lastSheetId: sheetId }), spreadsheetId, SPREADSHEET_SHEET),
+    ]);
     this.record?.({ method: 'addSheet', spreadsheet: spreadsheetId, range: title, values: null });
     for (const r of rowRanges(title, [{ rowNumber: 1, values: header }])) {
       this.record?.({ method: 'writeValues', spreadsheet: spreadsheetId, range: r.range, values: r.values });

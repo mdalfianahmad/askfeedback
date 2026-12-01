@@ -118,6 +118,13 @@ class ItemFlush {
         step = await this.job(item, job);
       } catch (err) {
         if (!(err instanceof SheetsError)) throw err;
+        if (err.kind === 'not_found' && job.kind === 'create_spreadsheet') {
+          // The Drive folder went away, not a spreadsheet: find or make it again next time.
+          await this.db.prepare('DELETE FROM kv WHERE key = ?').bind(FOLDER_KEY).run();
+        } else if (err.kind === 'not_found') {
+          await this.missing(item);
+          return 'stop';
+        }
         await this.jobFailed(job, err);
         return 'stop';
       }
@@ -258,9 +265,20 @@ class ItemFlush {
     const tab: TabRef = { sheetId: sitting.sheet_id!, title: sitting.tab_title };
     const last = subs.at(-1)!;
     try {
-      await this.driver.writeRows(item.spreadsheet_id!, tab, rows);
+      try {
+        await this.driver.writeRows(item.spreadsheet_id!, tab, rows);
+      } catch (err) {
+        if (!(err instanceof SheetsError) || err.kind !== 'tab_missing') throw err;
+        // US-071-AC1/AC2: find the tab again by its sheetId, or recreate it, then retry once.
+        const again = await this.findTab(item, sitting);
+        await this.driver.writeRows(item.spreadsheet_id!, again, rows);
+      }
     } catch (err) {
       if (!(err instanceof SheetsError)) throw err;
+      if (err.kind === 'not_found') {
+        await this.missing(item);
+        return 'stop';
+      }
       await this.rowsFailed(sitting.id, last, err);
       return 'stop';
     }
@@ -276,6 +294,27 @@ class ItemFlush {
     this.progressed = true;
     await this.succeeded();
     return subs.length === BATCH_ROWS ? 'more' : 'next';
+  }
+
+  /** The tab renamed by hand (new title stored), or, when it is gone, recreated with the stored title. */
+  private async findTab(item: ItemRow, sitting: SittingRow): Promise<TabRef> {
+    const title = await this.driver.findTabTitle(item.spreadsheet_id!, sitting.sheet_id!);
+    if (title !== null) {
+      await this.db.prepare('UPDATE sittings SET tab_title = ? WHERE id = ?').bind(title, sitting.id).run();
+      sitting.tab_title = title;
+      return { sheetId: sitting.sheet_id!, title };
+    }
+    const tab = await this.driver.ensureTab(item.spreadsheet_id!, sitting.tab_title, header(item.kind, sitting));
+    await this.db.prepare('UPDATE sittings SET sheet_id = ?, tab_title = ? WHERE id = ?').bind(tab.sheetId, tab.title, sitting.id).run();
+    sitting.sheet_id = tab.sheetId;
+    sitting.tab_title = tab.title;
+    return tab;
+  }
+
+  /** US-071-AC3: the spreadsheet is gone or inaccessible; the item's work waits, queued. */
+  private async missing(item: ItemRow): Promise<void> {
+    await this.db.prepare(`UPDATE items SET spreadsheet_state = 'missing' WHERE id = ?`).bind(item.id).run();
+    item.spreadsheet_state = 'missing';
   }
 
   private async rowsFailed(sittingId: string, last: SubmissionRow, err: SheetsError): Promise<void> {
