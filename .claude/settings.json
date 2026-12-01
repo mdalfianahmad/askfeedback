@@ -15,7 +15,16 @@
       "Skill",
       "mcp__claude-code-remote",
       "PushNotification",
-      "ReadNotifications"
+      "ReadNotifications",
+      "mcp__claude-code-remote__send_message",
+      "mcp__claude-code-remote__send_later",
+      "mcp__claude-code-remote__create_trigger",
+      "mcp__claude-code-remote__delete_trigger",
+      "mcp__claude-code-remote__subscribe_pr_activity",
+      "mcp__claude-code-remote__list_triggers",
+      "mcp__claude-code-remote__get_session",
+      "mcp__claude-code-remote__list_events",
+      "mcp__claude-code-remote__*"
     ],
     "deny": [
       "Bash(npx wrangler deploy*)",
