@@ -11,6 +11,7 @@ import { SheetsError } from './driver.ts';
 import type { SheetsDriver, TabRef } from './driver.ts';
 import { rowValues } from './rows.ts';
 import { driverFor } from './select.ts';
+import { probeDue, readGoogle, recordFailure, recordProbe, recordSuccess, redact } from './state.ts';
 
 /** US-069-AC3: rows per writeRows call. */
 export const BATCH_ROWS = 200;
@@ -79,6 +80,8 @@ class ItemFlush {
   private named = false;
   /** True once this flush wrote anything. */
   progressed = false;
+  /** True once any Google call succeeded (recorded in google_state at the end). */
+  private googleOk = false;
 
   constructor(
     readonly env: Env,
@@ -94,8 +97,12 @@ class ItemFlush {
       .bind(itemId)
       .first<ItemRow>();
     if (!item || item.spreadsheet_state === 'missing') return;
-    if ((await this.jobs(item)) === 'stop') return;
-    await this.rows(item);
+    try {
+      if ((await this.jobs(item)) === 'stop') return;
+      await this.rows(item);
+    } finally {
+      if (this.googleOk) await recordSuccess(this.db, this.now).run();
+    }
   }
 
   // ---- jobs ----
@@ -118,6 +125,9 @@ class ItemFlush {
         step = await this.job(item, job);
       } catch (err) {
         if (!(err instanceof SheetsError)) throw err;
+        await this.failed(err);
+        // US-070-AC1: access is gone; the job stays due for after the reconnect.
+        if (err.kind === 'auth') return 'stop';
         if (err.kind === 'not_found' && job.kind === 'create_spreadsheet') {
           // The Drive folder went away, not a spreadsheet: find or make it again next time.
           await this.db.prepare('DELETE FROM kv WHERE key = ?').bind(FOLDER_KEY).run();
@@ -212,7 +222,7 @@ class ItemFlush {
   private async jobFailed(job: JobRow, err: SheetsError): Promise<void> {
     await this.db
       .prepare(`UPDATE sheet_jobs SET attempts = attempts + 1, next_attempt_at = ? + ${BACKOFF_SQL}, last_error = ? WHERE id = ?`)
-      .bind(this.now, err.message, job.id)
+      .bind(this.now, redact(err.message, this.env), job.id)
       .run();
   }
 
@@ -275,6 +285,9 @@ class ItemFlush {
       }
     } catch (err) {
       if (!(err instanceof SheetsError)) throw err;
+      await this.failed(err);
+      // US-070-AC1: access is gone; the rows stay due for after the reconnect.
+      if (err.kind === 'auth') return 'stop';
       if (err.kind === 'not_found') {
         await this.missing(item);
         return 'stop';
@@ -323,13 +336,20 @@ class ItemFlush {
         `UPDATE submissions SET attempts = attempts + 1, next_attempt_at = ? + ${BACKOFF_SQL}, last_error = ?
          WHERE sitting_id = ? AND sheet_status = 'pending' AND row_number <= ?`,
       )
-      .bind(this.now, err.message, sittingId, last.row_number)
+      .bind(this.now, redact(err.message, this.env), sittingId, last.row_number)
       .run();
   }
 
   // ---- google_state ----
 
-  private async succeeded(): Promise<void> {}
+  private async succeeded(): Promise<void> {
+    this.googleOk = true;
+  }
+
+  private async failed(err: SheetsError): Promise<void> {
+    this.googleOk = false;
+    await recordFailure(this.db, this.env, err, this.now).run();
+  }
 }
 
 function header(kind: ItemKind, sitting: Pick<SittingRow, 'questions_snapshot_json'>): string[] {
@@ -363,6 +383,8 @@ export async function flushItem(env: Env, itemId: string, opts: FlushOptions = {
   const driver = driverFor(env, clock);
   if (!driver) return;
   const db = env.DB;
+  // US-070-AC1: while access is gone, only the cron's probe calls Google.
+  if ((await readGoogle(db))?.state === 'needs_reconnect') return;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const takenAt = clock.now();
     const leaseUntil = takenAt + LEASE_MS;
@@ -399,9 +421,31 @@ const DUE_ITEMS_SQL = `
   GROUP BY w.item_id HAVING MIN(w.due) <= ?
   ORDER BY due, w.item_id LIMIT ?`;
 
+/** US-070-AC3 / US-090: a refreshToken call; success means "ok", failure is handled as US-070. */
+export async function probe(env: Env, driver: SheetsDriver, now: number): Promise<boolean> {
+  await recordProbe(env.DB, now).run();
+  try {
+    await driver.refreshToken();
+  } catch (err) {
+    if (!(err instanceof SheetsError)) throw err;
+    await recordFailure(env.DB, env, err, now).run();
+    console.error(`google probe failed: ${err.kind}`);
+    return false;
+  }
+  await recordSuccess(env.DB, now).run();
+  return true;
+}
+
 /** The every-minute cron's Google work: up to CRON_ITEMS due items, oldest due first (US-069-AC4, AC8). */
 export async function runSheetsCron(env: Env, now: number): Promise<void> {
-  if (!driverFor(env, clockFrom(env))) return;
+  const driver = driverFor(env, clockFrom(env));
+  if (!driver) return; // US-088-AC2: settings missing; the status says so
+  const google = await readGoogle(env.DB);
+  if (google?.state === 'needs_reconnect') {
+    // US-070-AC1/AC3: one refreshToken probe every 10 minutes; rows flush on the next run.
+    if (probeDue(google, now)) await probe(env, driver, now);
+    return;
+  }
   const due = (await env.DB.prepare(DUE_ITEMS_SQL).bind(now, CRON_ITEMS).all<{ item_id: string }>()).results;
   for (const { item_id } of due) {
     try {

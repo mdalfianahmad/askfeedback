@@ -4,8 +4,9 @@ import type { AppEnv } from '../env.ts';
 import { fail } from '../errors.ts';
 import { validationError } from '../body.ts';
 import { currentSitting, openSitting, sittingToApi } from '../sittings.ts';
-import { GOOGLE_ROW_SQL, googleStatus } from './status.ts';
-import type { GoogleRow } from './status.ts';
+import { clockFrom } from '../clock.ts';
+import { GOOGLE_ROW_SQL, OLDEST_PENDING_SQL, googleStatus } from '../sheets/state.ts';
+import type { GoogleRow } from '../sheets/state.ts';
 import type { HostRoute } from './types.ts';
 
 const notFound = (c: Context) => fail(c, 404, 'NOT_FOUND', 'That class or event was not found.');
@@ -27,7 +28,7 @@ async function liveFeed(c: Context<AppEnv>): Promise<Response> {
   const [open, sitting] = [await openSitting(db, itemId), await currentSitting(db, itemId)];
   const sid = sitting?.id ?? '';
 
-  const [stats, questions, hidden, pending, google] = await db.batch([
+  const [stats, questions, hidden, pending, google, oldest] = await db.batch([
     db
       .prepare(
         `SELECT COALESCE(SUM(hidden = 0), 0) AS visible, MAX(CASE WHEN hidden = 0 THEN received_at END) AS last_visible,
@@ -49,6 +50,7 @@ async function liveFeed(c: Context<AppEnv>): Promise<Response> {
       )
       .bind(itemId),
     db.prepare(GOOGLE_ROW_SQL),
+    db.prepare(OLDEST_PENDING_SQL),
   ]);
   const stat = stats!.results[0] as { visible: number; last_visible: number | null; last_any: number | null };
   const rows = questions!.results as { submission_id: string; seq: number; payload_json: string; received_at: number }[];
@@ -64,7 +66,7 @@ async function liveFeed(c: Context<AppEnv>): Promise<Response> {
     hiddenIds: (hidden!.results as { submission_id: string }[]).map((r) => r.submission_id),
     cursor: rows.length > 0 ? rows[rows.length - 1]!.seq : after,
     pendingWrites: (pending!.results[0] as { n: number }).n,
-    google: googleStatus(c.env, (google!.results[0] as GoogleRow | undefined) ?? null),
+    google: googleStatus(c.env, (google!.results[0] as GoogleRow | undefined) ?? null, (oldest!.results[0] as { t: number | null }).t, clockFrom(c.env).now()),
   });
 }
 
