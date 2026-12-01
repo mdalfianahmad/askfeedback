@@ -29,7 +29,7 @@ Entry format:
 
 ## S00 · Scaffold, shared package, test harness, CI, runtime contracts · 2026-12-01
 - Shipped: US-092 (AC1–AC8), US-093 (AC1–AC3), US-084 (AC1–AC3), US-085 (AC1–AC3), US-076 (AC3).
-- Not closed: US-092-AC6 "used by relay, phone and desktop" is only enforced structurally (apps depend on `@askfeedback/shared` and may not import `zod`); no route or form exists yet to call the schemas. S2 (relay routes) and the phone/desktop form sessions must parse bodies with `requestBodySchemas` and add tests that show it.
+- Not closed: US-092-AC6 "used by relay, phone and desktop" (accepted by the owner as partial, carried in LEDGER.md Open items) is only enforced structurally (apps depend on `@askfeedback/shared` and may not import `zod`); no route or form exists yet to call the schemas. S2 (relay routes) and the phone/desktop form sessions must parse bodies with `requestBodySchemas` and add tests that show it.
 - Checksum: 18/387 automated criteria covered, 369 uncovered; 0/22 manual checks recorded.
 - Decisions made inside the brief's limits:
   - Root `overrides: { "vitest": "4.1.12" }`: Vite 8's optional `@vitejs/devtools` peer pulls `vitest@*` (5.x) and crashes npm's arborist (`edgesOut`). The nested `apps/relay/audience` workspace was not the cause.
@@ -44,7 +44,6 @@ Entry format:
 - Owner checks now possible: none (no installable build yet).
 - Watch out:
   - Run workspace scripts by package name (`--workspace @askfeedback/relay`); a path (`--workspace apps/relay`) also selects the nested audience workspace.
-  - `Cargo.lock` is generated but not committed (outside S0 file scope); commit it when a session's scope allows.
   - `@cloudflare/vitest-pool-workers` is deprecated in favour of `@cloudflare/vitest-plugin`.
   - The desktop Playwright suite does not start a local relay yet; add it as a second `webServer` when a screen first calls the relay.
   - Type packages `@types/react`, `@types/react-dom`, `@types/node` were added without being named in the brief (needed for TypeScript strict).
