@@ -204,8 +204,8 @@ describe('US-013 create a class or event', () => {
     });
   });
 
-  it('US-013-AC9: item and job are one D1 batch; a fault after the first statement leaves neither', async () => {
-    const res = await api({ hooks: { batchFault: (i) => i === 1 } }).post('/api/items', { kind: 'class', name: 'Faulty Class' });
+  it('US-013-AC9: item and job are one D1 batch; a fault after the item insert, before the job insert, leaves neither', async () => {
+    const res = await api({ hooks: { batchFault: (i) => i === 2 } }).post('/api/items', { kind: 'class', name: 'Faulty Class' });
     expect(res.status).toBe(500);
     expect(await snapshot(db, ITEMS)).toEqual([]);
     expect(await snapshot(db, JOBS)).toEqual([]);
