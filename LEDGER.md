@@ -10,6 +10,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | S1 | s01-display | (this PR) | 37/387 automated criteria covered, 350 uncovered; 0/22 manual checks recorded | US-033-AC1/AC2, US-036-AC2 (real window via owner TV checks) |
 | S2 | s02-relay-core | (this PR) | 75/387 automated criteria covered, 312 uncovered; 0/22 manual checks recorded | US-092-AC6 relay half for S3 routes (form PUT, submissions) |
 | S6 | s06-desktop-shell | (this PR) | 117/387 automated criteria covered, 270 uncovered; 0/22 manual checks recorded | US-004-AC5/AC6 manual (owner, volunteer) |
+| S7 | s07-home-items | (this PR) | 153/387 automated criteria covered, 234 uncovered; 0/22 manual checks recorded | US-077-AC2 Start/Stop (S8/S9), US-078-AC1/AC2 live-feed Google state (S8/S9), US-086-AC2/AC3 builder and live screens (S8/S9) |
 
 ## Open items
 
@@ -17,5 +18,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 - US-033-AC1/AC2, US-036-AC2: real window behaviour proven only by owner TV checks.
 - US-086-AC4, US-087-AC4: real window restore/focus proven only by unit-tested rules; owner checks in QA pass.
 - US-086-AC2/AC3: layout/no-scroll tests cover Connect, Home, Settings only; S8 adds class live, S9 adds builder and event live to e2e/desktop/layout.spec.ts.
+
+- US-077-AC2 (Start/Stop part), US-078-AC1/AC2 (live-feed Google state), US-086-AC2/AC3 (builder, live): S8 and S9 finish them; S7 shipped `useConnectivity().needsServer`, `reportGoogle` and `ItemHeader` for them.
 
 ## Accepted in writing (will not be closed)
