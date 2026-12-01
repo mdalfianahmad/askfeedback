@@ -69,10 +69,14 @@ test.describe('Area J: shared states', () => {
 
   test('US-062-AC1: a request with no answer for 10 seconds shows B15 (not before)', async ({ page }) => {
     await pauseClock(page);
+    let asked!: () => void;
+    const requested = new Promise<void>((resolve) => (asked = resolve));
     await page.route(`**/api/public/items/${CLASS_CODE}`, () => {
-      /* never answered */
+      asked(); /* never answered */
     });
     await page.goto(`/c/${CLASS_CODE}`);
+    // The lookup starts in an effect that can run after "load"; its 10 s timer exists once the request is out.
+    await requested;
     await page.clock.runFor(9_900);
     await expect(page.getByRole('heading', { name: "Can't reach the server" })).toHaveCount(0);
     await page.clock.runFor(200);
