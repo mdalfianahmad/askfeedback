@@ -93,3 +93,32 @@ export const stored = (page: Page, area: 'sessionStorage' | 'localStorage') =>
   page.evaluate((a) => Object.fromEntries(Object.entries(window[a as 'sessionStorage'])), area);
 
 export const bar = (page: Page, text: string) => expect(page.locator('.bar')).toHaveText(text);
+
+/** The draft the page keeps in sessionStorage for a code, parsed (null when none). */
+export const draftOf = (page: Page, code: string) =>
+  page.evaluate((c) => {
+    const raw = window.sessionStorage.getItem(`af.draft.${c}`);
+    return raw === null ? null : (JSON.parse(raw) as { submissionId: string; text: string; answers: Record<string, unknown>; types: Record<string, string> });
+  }, code);
+
+/** Set a field's value the way a keyboard or IME does: through the native setter, so React sees the change. */
+export async function setValue(page: Page, selector: string, value: string, events: Array<'compositionstart' | 'input' | 'compositionend'>): Promise<void> {
+  await page.locator(selector).evaluate(
+    (el, args) => {
+      const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      for (const name of args.events) {
+        if (name === 'input') {
+          Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, args.value);
+          el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertCompositionText', isComposing: true }));
+        } else {
+          el.dispatchEvent(new CompositionEvent(name, { bubbles: true, data: args.value }));
+        }
+      }
+    },
+    { value, events },
+  );
+}
+
+export const rgb = (page: Page, selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).color);
+export const BRICK = 'rgb(121, 38, 25)';
+export const MUTED = 'rgb(100, 92, 83)';
