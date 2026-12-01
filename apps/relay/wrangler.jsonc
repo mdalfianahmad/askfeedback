@@ -19,6 +19,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Every minute: auto-stop after 12 hours, rate-counter cleanup (S3), Google work (S4).
+  "triggers": { "crons": ["* * * * *"] },
   // The audience phone app (apps/relay/audience) builds into this directory.
   "assets": {
     "directory": "./dist/public",

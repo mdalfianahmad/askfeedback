@@ -7,6 +7,7 @@ import { clockFrom } from '../clock.ts';
 import type { AppEnv } from '../env.ts';
 import { testHooks } from '../env.ts';
 import { MESSAGES, fail } from '../errors.ts';
+import { loadForm } from '../forms.ts';
 import { newId } from '../ids.ts';
 import { nameKey } from '../names.ts';
 import type { HostRoute } from './types.ts';
@@ -136,25 +137,7 @@ async function getItem(c: Context<AppEnv>): Promise<Response> {
   const row = await loadRow(db, c.req.param('id')!);
   if (!row) return notFound(c);
   if (row.kind !== 'event') return c.json(toApi(row));
-  const questions = await db
-    .prepare('SELECT id, text, type, required, options_json FROM form_questions WHERE item_id = ? ORDER BY position')
-    .bind(row.id)
-    .all<{ id: string; text: string; type: string; required: number; options_json: string }>();
-  return c.json({
-    ...toApi(row),
-    form: {
-      title: row.form_title ?? row.name,
-      description: row.form_description ?? '',
-      version: row.form_version,
-      questions: questions.results.map((q) => ({
-        id: q.id,
-        text: q.text,
-        type: q.type,
-        required: q.required === 1,
-        options: JSON.parse(q.options_json) as string[],
-      })),
-    },
-  });
+  return c.json({ ...toApi(row), form: await loadForm(db, row) });
 }
 
 /** POST /api/items (US-013, US-014): name swap, item row and create_spreadsheet job in one batch. */

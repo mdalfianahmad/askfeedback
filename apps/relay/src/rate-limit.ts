@@ -45,3 +45,24 @@ export async function peekRateLimit(db: D1Database, key: string, limit: number, 
   if (!row) return { allowed: true, count: 0, retryAfter: 0 };
   return { allowed: row.count < limit, count: row.count, retryAfter: retryAfter(row.window_start, periodMs, now) };
 }
+
+/**
+ * Count one request against `key` only while it is within `limit` (a request over the limit
+ * changes nothing). Joins the live window or opens one at `now`.
+ */
+export async function takeRateLimit(db: D1Database, key: string, limit: number, periodMs: number, now: number): Promise<RateResult> {
+  const row = await db
+    .prepare(
+      `INSERT INTO rate_counters (key, window_start, count)
+       SELECT ?1, COALESCE((SELECT window_start FROM rate_counters
+                            WHERE key = ?1 AND window_start > ?2 - ?3
+                            ORDER BY window_start DESC LIMIT 1), ?2), 1
+       WHERE true
+       ON CONFLICT (key, window_start) DO UPDATE SET count = count + 1 WHERE count < ?4
+       RETURNING window_start, count`,
+    )
+    .bind(key, now, periodMs, limit)
+    .first<{ window_start: number; count: number }>();
+  if (row) return { allowed: true, count: row.count, retryAfter: retryAfter(row.window_start, periodMs, now) };
+  return peekRateLimit(db, key, limit, periodMs, now);
+}

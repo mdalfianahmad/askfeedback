@@ -18,6 +18,11 @@ export async function readBody<K extends BodyRoute>(c: Context, route: K): Promi
   } catch {
     return { ok: false, response: validationError(c) };
   }
+  return parseBody(c, route, raw);
+}
+
+/** Validate an already-decoded JSON value against the route's shared schema. */
+export function parseBody<K extends BodyRoute>(c: Context, route: K, raw: unknown): BodyResult<K> {
   const parsed = requestBodySchemas[route].safeParse(raw);
   if (!parsed.success) {
     const path = parsed.error.issues[0]?.path ?? [];

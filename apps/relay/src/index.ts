@@ -1,8 +1,10 @@
 import { Hono } from 'hono';
 import { configProblems } from './config.ts';
+import { scheduled } from './cron.ts';
 import { cors } from './cors.ts';
 import type { AppEnv } from './env.ts';
 import { MESSAGES, fail } from './errors.ts';
+import { registerPublicRoutes } from './routes/public.ts';
 import { registerHostRoutes } from './routes/table.ts';
 import { createWorkspace } from './routes/workspace.ts';
 
@@ -28,6 +30,9 @@ app.get('/api/health', (c) => c.json({ ok: true }));
 // The one keyless write: creating the workspace (US-001, US-011).
 app.post('/api/workspace', createWorkspace);
 
+// Phone routes (SC-9): no key, SC-13 limits.
+registerPublicRoutes(app);
+
 // Every host route, behind requireKey.
 registerHostRoutes(app);
 
@@ -39,4 +44,5 @@ app.onError((err, c) => {
   return fail(c, 500, 'INTERNAL', MESSAGES.INTERNAL);
 });
 
-export default app;
+// The Worker module: Hono serves fetch; scheduled() is the every-minute cron.
+export default Object.assign(app, { scheduled });

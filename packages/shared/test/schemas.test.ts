@@ -78,20 +78,32 @@ describe('SC-9 request body schemas', () => {
     bad(formPutBody, form({ questions: Array.from({ length: 31 }, () => q()) }));
     ok(formPutBody, form({ questions: [q({ text: '😀'.repeat(300) })] }));
     bad(formPutBody, form({ questions: [q({ text: 'x'.repeat(301) })] }));
-    bad(formPutBody, form({ questions: [q({ text: '  ' })] }));
+    // US-043-AC6: drafts are accepted; Start applies the strict rules (formStartProblem)
+    ok(formPutBody, form({ questions: [q({ text: '  ' })] }));
     bad(formPutBody, form({ questions: [q({ type: 'dropdown' })] }));
-    // choice questions: 1-20 options, each 1-100, unique case-insensitively after trim
+    // choice questions: at most 20 options, each at most 100 (emptiness and uniqueness are Start rules)
     ok(formPutBody, form({ questions: [q({ type: 'multiple_choice', options: ['A'] })] }));
-    bad(formPutBody, form({ questions: [q({ type: 'multiple_choice', options: [] })] }));
+    ok(formPutBody, form({ questions: [q({ type: 'multiple_choice', options: [] })] }));
     ok(formPutBody, form({ questions: [q({ type: 'checkboxes', options: Array.from({ length: 20 }, (_, i) => `o${i}`) })] }));
     bad(formPutBody, form({ questions: [q({ type: 'checkboxes', options: Array.from({ length: 21 }, (_, i) => `o${i}`) })] }));
     bad(formPutBody, form({ questions: [q({ type: 'checkboxes', options: ['x'.repeat(101)] })] }));
-    bad(formPutBody, form({ questions: [q({ type: 'checkboxes', options: [' '] })] }));
-    bad(formPutBody, form({ questions: [q({ type: 'multiple_choice', options: ['Dinner', ' dinner '] })] }));
+    ok(formPutBody, form({ questions: [q({ type: 'checkboxes', options: [' '] })] }));
+    ok(formPutBody, form({ questions: [q({ type: 'multiple_choice', options: ['Dinner', ' dinner '] })] }));
     // text questions carry no options
     bad(formPutBody, form({ questions: [q({ type: 'short', options: ['A'] })] }));
     bad(formPutBody, form({ version: -1 }));
     bad(formPutBody, form({ version: 1.5 }));
+  });
+
+  it('US-043-AC6: form PUT accepts drafts but refuses >30 questions, >20 options, text >300, option >100 code points', () => {
+    const q = (over: Record<string, unknown> = {}) => ({ text: 'Q?', type: 'short', required: false, options: [], ...over });
+    const form = (questions: unknown[]) => ({ title: 'T', description: '', questions, version: 1 });
+    ok(formPutBody, form([q({ text: '' }), q({ type: 'checkboxes', options: [] }), q({ type: 'multiple_choice', options: ['', 'A', 'a'] })]));
+    ok(formPutBody, form([q({ text: 'x'.repeat(300) }), q({ type: 'checkboxes', options: ['o'.repeat(100)] })]));
+    bad(formPutBody, form(Array.from({ length: 31 }, () => q())));
+    bad(formPutBody, form([q({ type: 'checkboxes', options: Array.from({ length: 21 }, (_, i) => `o${i}`) })]));
+    bad(formPutBody, form([q({ text: 'x'.repeat(301) })]));
+    bad(formPutBody, form([q({ type: 'multiple_choice', options: ['o'.repeat(101)] })]));
   });
 
   it('US-092-AC6: class submission: 32 lowercase hex id, sitting id, text 1-300 code points after SC-7', () => {
