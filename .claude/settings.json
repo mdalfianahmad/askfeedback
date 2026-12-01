@@ -2,31 +2,15 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "allow": [
-      "Bash(git status*)",
-      "Bash(git log*)",
-      "Bash(git diff*)",
-      "Bash(git branch*)",
-      "Bash(git switch*)",
-      "Bash(git pull*)",
-      "Bash(git add *)",
-      "Bash(git commit *)",
-      "Bash(npm ci)",
-      "Bash(npm install)",
-      "Bash(npm run *)",
-      "Bash(npx vitest *)",
-      "Bash(npx playwright test *)",
-      "Bash(npx tsc *)",
-      "Bash(npx eslint *)",
-      "Bash(cargo test*)",
-      "Bash(cargo build*)",
-      "Bash(python3 scripts/*)",
-      "Bash(npx playwright install*)"
-    ],
-    "ask": [
-      "Bash(git push *)",
-      "Bash(gh pr create *)",
-      "Bash(npm install *)",
-      "Bash(cargo add *)"
+      "Bash",
+      "Edit",
+      "Write",
+      "Read",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "WebSearch",
+      "NotebookEdit"
     ],
     "deny": [
       "Bash(npx wrangler deploy*)",
@@ -45,7 +29,12 @@
       "Bash(gh workflow run*)",
       "Bash(gh release *)",
       "Bash(gh secret *)",
-      "Bash(gh variable *)"
+      "Bash(gh variable *)",
+      "Bash(npx wrangler * --remote*)",
+      "Bash(wrangler * --remote*)",
+      "Bash(git push --force-with-lease*)",
+      "Bash(git push * main)",
+      "Bash(git push * HEAD:main*)"
     ]
   }
 }
