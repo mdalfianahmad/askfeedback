@@ -2,10 +2,12 @@
 //! runner with read-back checks, exit placement and the monitor watcher.
 //! This crate never depends on Tauri, so it tests on Linux CI with a fake window driver.
 
+mod exit;
 mod geometry;
 mod strategy;
 mod target;
 
+pub use exit::{exit_rect, leave_fullscreen};
 pub use geometry::{Monitor, Rect};
 pub use strategy::{
     enter_fullscreen, log_line, logical_qr_size, matches_target, strategy_order, Attempt, Outcome,
