@@ -1,9 +1,10 @@
 // One question card (B5). Unselected: "n. text", asterisk, type, "k options". Selected: the editors.
 import { clipToLimit, optionCountLabel } from '@askfeedback/shared';
-import { TYPE_LABELS, TYPE_ORDER, isChoice, type DraftQuestion } from './formModel.ts';
+import { OPTIONS_MAX, OPTION_MAX, TYPE_LABELS, TYPE_ORDER, hasDuplicateOptions, isChoice, switchType, type DraftQuestion } from './formModel.ts';
 
 export const TEXT_MISSING = 'Add the question text.';
 export const QUESTION_MAX = 300;
+export const OPTIONS_DUPLICATE = 'Each option must be different.';
 
 export interface QuestionCardProps {
   q: DraftQuestion;
@@ -19,6 +20,7 @@ export interface QuestionCardProps {
 
 export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, onDelete, canDuplicate, limitNote }: QuestionCardProps) {
   const empty = q.text.trim() === '';
+  const dup = isChoice(q.type) && hasDuplicateOptions(q.options);
   return (
     <div className={selected ? 'q-card q-card-selected' : 'q-card'} data-testid="question-card">
       {selected ? (
@@ -38,11 +40,42 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
           </div>
           <div className="q-pills" role="group" aria-label="Answer type">
             {TYPE_ORDER.map((t) => (
-              <button key={t} type="button" className="q-pill" aria-pressed={q.type === t}>
+              <button key={t} type="button" className="q-pill" aria-pressed={q.type === t} onClick={() => onChange((x) => switchType(x, t))}>
                 {TYPE_LABELS[t]}
               </button>
             ))}
           </div>
+          {q.type === 'short' || q.type === 'paragraph' ? (
+            <input className="q-sample" disabled aria-label="Sample answer" value={q.type === 'short' ? 'Short answer text' : 'Long answer text'} readOnly style={{ width: q.type === 'short' ? '55%' : '85%' }} />
+          ) : (
+            <div className="q-options">
+              {q.options.map((o, i) => (
+                <div className="q-option" key={i}>
+                  <span className={q.type === 'multiple_choice' ? 'q-mark q-mark-round' : 'q-mark'} />
+                  <input
+                    className="plain q-option-text"
+                    aria-label="Option text"
+                    value={o}
+                    onChange={(e) => onChange((x) => ({ ...x, options: x.options.map((y, j) => (j === i ? clipToLimit(e.target.value, OPTION_MAX).text : y)) }))}
+                  />
+                  <button type="button" className="q-remove" aria-label="Remove option" onClick={() => onChange((x) => ({ ...x, options: x.options.filter((_, j) => j !== i) }))}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#645C53" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </div>
+              ))}
+              {dup ? <div className="hint-bad">{OPTIONS_DUPLICATE}</div> : null}
+              <button
+                type="button"
+                className="q-add-option"
+                disabled={q.options.length >= OPTIONS_MAX}
+                onClick={() => onChange((x) => ({ ...x, options: [...x.options, `Option ${x.options.length + 1}`] }))}
+              >
+                + Add option
+              </button>
+            </div>
+          )}
           <div className="q-actions">
             <button type="button" className="q-link" disabled={!canDuplicate} title={limitNote} onClick={onDuplicate}>
               Duplicate
@@ -68,6 +101,7 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
             {TYPE_LABELS[q.type]}
             {isChoice(q.type) ? ` · ${optionCountLabel(q.options.length)}` : ''}
           </div>
+          {dup ? <div className="hint-bad">{OPTIONS_DUPLICATE}</div> : null}
         </button>
       )}
     </div>

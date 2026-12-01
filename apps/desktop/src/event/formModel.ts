@@ -9,6 +9,8 @@ export interface DraftQuestion {
   type: QuestionType;
   required: boolean;
   options: string[];
+  /** US-043-AC2: the options a choice question had before it became a text question (never sent). */
+  kept?: string[];
 }
 
 export interface Draft {
@@ -90,3 +92,32 @@ export function updateQuestion(d: Draft, id: string, fn: (q: DraftQuestion) => D
 }
 
 export const isChoice = (t: QuestionType): boolean => t === 'multiple_choice' || t === 'checkboxes';
+
+export const OPTION_MAX = 100;
+export const OPTIONS_MAX = 20;
+
+/** US-043-AC1/AC2: switching type. Choice to text keeps the options aside; text to choice brings them back. */
+export function switchType(q: DraftQuestion, to: QuestionType): DraftQuestion {
+  if (q.type === to) return q;
+  const from = isChoice(q.type);
+  const toChoice = isChoice(to);
+  if (from && toChoice) return { ...q, type: to };
+  if (from) return { ...q, type: to, options: [], kept: q.options };
+  if (toChoice) {
+    const { kept, ...rest } = q;
+    return { ...rest, type: to, options: kept && kept.length > 0 ? kept : ['Option 1'] };
+  }
+  return { ...q, type: to };
+}
+
+/** US-043-AC4: two non-empty options that match after trimming, ignoring case. */
+export function hasDuplicateOptions(options: readonly string[]): boolean {
+  const seen = new Set<string>();
+  for (const o of options) {
+    const key = cleanText(o).toLowerCase();
+    if (key === '') continue;
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
+}
