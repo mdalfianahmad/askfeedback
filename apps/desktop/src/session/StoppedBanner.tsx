@@ -3,8 +3,13 @@ export const STOPPED_TEXT =
   'Session stopped. Phones that scan the QR code see “Not open right now”. Questions already received stay here and in the spreadsheet.';
 export const AUTO_STOPPED_TEXT = 'This session stopped automatically after 12 hours.';
 const TAIL = 'Phones that scan the QR code see “Not open right now”. Questions already received stay here and in the spreadsheet.';
+/** B6: an event keeps no answers on screen, so its banner points to the spreadsheet only. */
+export const EVENT_STOPPED_TEXT = 'Session stopped. Phones that scan the QR code see “Not open right now”. Responses already received stay in the spreadsheet.';
+const EVENT_TAIL = 'Phones that scan the QR code see “Not open right now”. Responses already received stay in the spreadsheet.';
 
-export function StoppedBanner({ reason }: { reason: 'host' | 'auto' | null }) {
+export function StoppedBanner({ reason, kind = 'class' }: { reason: 'host' | 'auto' | null; kind?: 'class' | 'event' }) {
+  const stoppedText = kind === 'event' ? EVENT_STOPPED_TEXT : STOPPED_TEXT;
+  const tail = kind === 'event' ? EVENT_TAIL : TAIL;
   return (
     <div role="status" className="stopped-banner">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#792619" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ flex: 'none' }}>
@@ -13,10 +18,10 @@ export function StoppedBanner({ reason }: { reason: 'host' | 'auto' | null }) {
       </svg>
       {reason === 'auto' ? (
         <span>
-          <span>{AUTO_STOPPED_TEXT}</span> {TAIL}
+          <span>{AUTO_STOPPED_TEXT}</span> {tail}
         </span>
       ) : (
-        <span>{STOPPED_TEXT}</span>
+        <span>{stoppedText}</span>
       )}
     </div>
   );

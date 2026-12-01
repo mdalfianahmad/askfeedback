@@ -15,6 +15,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | S4 | s04-relay-google | (this PR) | 215/387 automated criteria covered, 172 uncovered; 0/22 manual checks recorded | BATCH_ROWS lowered to 50 (owner); re-measure CPU on the real Worker; `missing` spreadsheet has no way back yet |
 | S5 | s05-phone | (this PR) | 304/387 automated criteria covered, 83 uncovered; 0/22 manual checks recorded | US-064-AC8 manual (owner QA on the oldest iPhone and Android) |
 | S8 | s08-class-host | (this PR) | 238/387 automated criteria covered, 149 uncovered; 0/22 manual checks recorded | US-077-AC2, US-078-AC1/AC2, US-086-AC2/AC3, US-037-AC3: event builder and event live screens (S9) reuse the S8 components; US-033-AC4 "closes when the app quits" owner check |
+| S9 | s09-event | (this PR) | 374/387 automated criteria covered, 13 uncovered; 0/22 manual checks recorded | US-042-AC2 PARTIAL (drag by mouse) (synthetic DOM events only; `dragDropEnabled` for Windows is the owner's); US-045/046 owner check on two laptops |
 | Fix | fix-e2e-relay-crash | (this PR) | 335/387 automated criteria covered, 52 uncovered; 0/22 manual checks recorded | none |
 
 ## Open items
@@ -22,13 +23,18 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 - US-092-AC6 (used-by half): S0 checked structurally only; S3 and S5 must each import the shared schema in their request path and test it. Desktop half done by S6 (`apps/desktop/src/api/client.test.ts`). Phone half done by S5 (`apps/relay/audience/src/lib/api.ts`, `e2e/audience/us-092-phone-validation.spec.ts`).
 - US-033-AC1/AC2, US-036-AC2: real window behaviour proven only by owner TV checks.
 - US-086-AC4, US-087-AC4: real window restore/focus proven only by unit-tested rules; owner checks in QA pass.
-- US-086-AC2/AC3: layout/no-scroll tests cover Connect, Home, Settings only; S8 adds class live, S9 adds builder and event live to e2e/desktop/layout.spec.ts.
+- US-086-AC2/AC3: layout/no-scroll tests cover Connect, Home, Settings only; S8 adds class live, S9 adds builder and event live to e2e/desktop/layout.spec.ts. CLOSED by S9 (builder and event live in `e2e/desktop/layout.spec.ts`).
 - S4 batch size: a 200-row flush measured 19.9–33.1 ms sampled CPU in local `wrangler dev`; owner set `BATCH_ROWS` to 50. Re-measure on the real Worker after cutover.
 - S4: `items.spreadsheet_state = 'missing'` (US-071-AC3) has no route back to `ready`; the session that builds reconnect/recreate clears it.
 
-- US-077-AC2 (Start/Stop part), US-078-AC1/AC2 (live-feed Google state), US-086-AC2/AC3 (builder, live): S8 and S9 finish them; S7 shipped `useConnectivity().needsServer`, `reportGoogle` and `ItemHeader` for them.
+- US-077-AC2 (Start/Stop part), US-078-AC1/AC2 (live-feed Google state), US-086-AC2/AC3 (builder, live): S8 and S9 finish them; S7 shipped `useConnectivity().needsServer`, `reportGoogle` and `ItemHeader` for them. CLOSED by S9 for the event screens (see the next lines).
 
-- S8 closed the class-screen part of US-077-AC2 (Start/Stop), US-078-AC1/AC2, US-086-AC2/AC3 and US-037-AC3. Still S9's (event builder and event live): US-077-AC2 Start/Stop on the event live screen, US-078-AC1/AC2 on the event live feed, US-086-AC2/AC3 builder and event live, US-037-AC3 chip is in `ItemHeader` so S9 gets it by using the header. PARTIAL until S9.
+- S8 closed the class-screen part of US-077-AC2 (Start/Stop), US-078-AC1/AC2, US-086-AC2/AC3 and US-037-AC3. Still S9's (event builder and event live): US-077-AC2 Start/Stop on the event live screen, US-078-AC1/AC2 on the event live feed, US-086-AC2/AC3 builder and event live, US-037-AC3 chip is in `ItemHeader` so S9 gets it by using the header. PARTIAL until S9. CLOSED by S9: US-077-AC2 (event live Start/Stop and builder Start offline), US-078-AC1/AC2 (event live polls), US-086-AC2/AC3 (builder, event live), US-037-AC3 (chip on both event screens).
+
+- S9 PARTIAL: US-042-AC2 (drag by mouse). The handle, the drop rule and the saved order are tested with synthetic DOM drag events (jsdom); no real mouse drag was seen. Move up / Move down are fully tested. Owner: drag a card with a real mouse on the Mac build and on Windows. If Windows does not drag, set `dragDropEnabled: false` on the main window in `apps/desktop/src-tauri/tauri.conf.json` (outside S9's file scope; WebView2 swallows HTML5 drag events while it is on). Whoever owns `tauri.conf.json` finishes it.
+- S9: question IDs are minted on the desktop; the relay keeps IDs it already holds and gives every other one a new ID on each save, so a question added in this visit gets a fresh server ID on every autosave until the form is read again (no effect on a sitting: Start snapshots the IDs held at that moment). Whoever next touches `PUT /form` may keep client IDs for new questions.
+
+- S8 `class.spec.ts` US-032-AC2 focus-ring check failed once on chromium in S9's full run — watch for flakiness.
 
 ## Accepted in writing (will not be closed)
 - S5 (owner-accepted): the phone screens and the US-064, US-085 and US-092 code landed before their tests; their tests were shown failing by deliberate mutations instead of a prior red run.

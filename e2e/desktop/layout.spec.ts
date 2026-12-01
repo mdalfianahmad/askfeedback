@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { mockClassFeed, openSeededClass, question } from './class-helpers.ts';
+import { decorateItem, feedOpen, mockEventFeed } from './event-helpers.ts';
 
 // US-086-AC2 at the minimum window size. Builder and live screens arrive in S8/S9 and add themselves here.
 test.use({ viewport: { width: 1024, height: 640 }, storedKey: 'K7QM4TX9WR2D8HNB' });
@@ -118,4 +119,49 @@ test('US-086-AC3: no text starting "Preview:" on the class live screen, open or 
   feed.open = false;
   await expect(page.getByText(/Session stopped\./)).toBeVisible({ timeout: 10_000 });
   await noPreview(page, 'Class live (stopped)');
+});
+
+// S9: the event builder and the event live screen (US-086-AC2/AC3 carried from S6/S7/S8). Seeded events, read only.
+async function openSeededEvent(page: Page, name: string, button: RegExp | string) {
+  await page.goto('/');
+  await page.getByTestId('item-card').filter({ hasText: name }).getByRole('button', { name: /^Open/ }).click();
+  await expect(page.getByRole('button', { name: button })).toBeVisible();
+}
+
+test('US-086-AC2: at 1024×640 every control of the event builder, with a choice question selected, is reachable and nothing scrolls sideways', async ({ page }) => {
+  await openSeededEvent(page, 'Open House 2026', 'Start collecting responses');
+  await assertReachable(page, 'Event builder');
+  await page.getByTestId('question-card').nth(1).getByRole('button', { name: /^2\./ }).click();
+  await expect(page.getByRole('button', { name: '+ Add option' })).toBeVisible();
+  await assertReachable(page, 'Event builder (choice question selected)');
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('menuitem', { name: /^Rename/ })).toBeVisible();
+  await assertReachable(page, 'Event builder More menu');
+});
+
+test('US-086-AC2: at 1024×640 every control of Event live, open and stopped, is reachable and nothing scrolls sideways', async ({ page }) => {
+  const feed = feedOpen();
+  await mockEventFeed(page, feed);
+  await decorateItem(page);
+  await openSeededEvent(page, 'Annual Community Dinner', 'Stop session');
+  await expect(page.getByTestId('respondent-count')).toHaveText('38');
+  await assertReachable(page, 'Event live (open)');
+  feed.open = false;
+  await expect(page.getByText(/Session stopped\./)).toBeVisible({ timeout: 10_000 });
+  await assertReachable(page, 'Event live (stopped)');
+});
+
+test('US-086-AC3: no text starting "Preview:" on the event builder or Event live, open or stopped', async ({ page }) => {
+  const feed = feedOpen();
+  await mockEventFeed(page, feed);
+  await decorateItem(page);
+  await openSeededEvent(page, 'Annual Community Dinner', 'Stop session');
+  await expect(page.getByTestId('respondent-count')).toHaveText('38');
+  await noPreview(page, 'Event live (open)');
+  feed.open = false;
+  await expect(page.getByText(/Session stopped\./)).toBeVisible({ timeout: 10_000 });
+  await noPreview(page, 'Event live (stopped)');
+  await page.getByRole('link', { name: 'All classes and events' }).click();
+  await openSeededEvent(page, 'Open House 2026', 'Start collecting responses');
+  await noPreview(page, 'Event builder');
 });
