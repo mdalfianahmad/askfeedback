@@ -103,6 +103,23 @@ describe('US-088 config guard', () => {
     expect(res.status).toBe(200);
   });
 
+  it('US-005-AC5: a MISCONFIGURED response carries CORS for allowed origins only, so the desktop can read it', async () => {
+    const vars = { ...PRODUCTION, GOOGLE_DRIVER: 'fake' };
+    const pre = await rawFetch('OPTIONS', '/api/items', {
+      vars,
+      headers: { Origin: 'tauri://localhost', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' },
+    });
+    expect(pre.status).toBeLessThan(300);
+    expect(pre.headers.get('Access-Control-Allow-Origin')).toBe('tauri://localhost');
+    const res = await host(KEY_NORMALISED, { vars, headers: { Origin: 'http://tauri.localhost' } }).get('/api/items');
+    expect(res.status).toBe(500);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('http://tauri.localhost');
+    expect(await json(res)).toEqual(MISCONFIGURED);
+    const evil = await host(KEY_NORMALISED, { vars, headers: { Origin: 'https://evil.example' } }).get('/api/items');
+    expect(evil.status).toBe(500);
+    expect(evil.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+
   it('US-088-AC5: an unknown ENVIRONMENT value is held to the production rules', async () => {
     await expectMisconfigured({ ...PRODUCTION, ENVIRONMENT: 'staging', GOOGLE_DRIVER: 'fake' });
     await expectMisconfigured({ ...PRODUCTION, ENVIRONMENT: undefined, RATE_SALT: undefined });
