@@ -5,6 +5,7 @@ import { ClassScreen } from './class/ClassScreen.tsx';
 import { Placeholder } from './screens/Placeholder.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { ConnectivityProvider, StatusBanners } from './banners/Connectivity.tsx';
+import { SessionKeeper } from './session/SessionKeeper.tsx';
 import { SessionProvider, useSession } from './session/Session.tsx';
 
 function Screen() {
@@ -36,6 +37,7 @@ export function App() {
   return (
     <SessionProvider>
       <ConnectivityProvider>
+        <SessionKeeper />
         <Banners />
         <Screen />
       </ConnectivityProvider>

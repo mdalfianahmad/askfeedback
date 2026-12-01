@@ -1,9 +1,10 @@
 // Class screen (B2): status, counter, Start/Stop, Show QR code, Open spreadsheet, question bubbles newest first.
 import { countLabel, formatTime, formatWeekdayDate } from '@askfeedback/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { ItemHeader } from '../items/ItemHeader.tsx';
 import { useItem } from '../items/useItem.ts';
+import { openSessions } from '../session/openSessions.ts';
 import { OpenSpreadsheetButton } from '../session/OpenSpreadsheetButton.tsx';
 import { hideQuestion, type LiveQuestion } from '../session/sessionApi.ts';
 import { useSession, errorText } from '../session/Session.tsx';
@@ -57,6 +58,13 @@ export function ClassScreen({ itemId }: { itemId: string }) {
   const subtitle = sitting
     ? `${formatWeekdayDate(sitting.startedAt)}. Started ${formatTime(sitting.startedAt)}. A fresh screen each sitting. Every question is also logged to this class's spreadsheet.`
     : "Not started yet.";
+
+  // What this laptop shows: keep-awake and the quit question follow it (US-039, US-087-AC2).
+  const loaded = live.loaded;
+  useEffect(() => {
+    if (loaded) openSessions.setScreen({ itemId, open });
+  }, [loaded, itemId, open]);
+  useEffect(() => () => openSessions.setScreen(null), []);
 
   const confirmHide = async () => {
     const q = hiding;

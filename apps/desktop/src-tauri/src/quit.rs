@@ -12,8 +12,12 @@ pub enum ExitAction {
 }
 
 /// `user_initiated` is true when the exit request carries no exit code (the user asked, not our own `exit`).
-pub fn decide(_open: bool, _confirmed: bool, _user_initiated: bool) -> ExitAction {
-    ExitAction::Allow
+pub fn decide(open: bool, confirmed: bool, user_initiated: bool) -> ExitAction {
+    if open && !confirmed && user_initiated {
+        ExitAction::Ask
+    } else {
+        ExitAction::Allow
+    }
 }
 
 #[derive(Default)]

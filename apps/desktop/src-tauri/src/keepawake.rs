@@ -36,7 +36,15 @@ impl<D: Driver> KeepAwake<D> {
     }
 
     /// Hold (`true`) or release (`false`) the assertion. Repeating a state changes nothing.
-    pub fn set(&self, _on: bool) -> Result<(), String> {
+    pub fn set(&self, on: bool) -> Result<(), String> {
+        let mut held = self.held.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if on {
+            if held.is_none() {
+                *held = Some(self.driver.acquire()?);
+            }
+        } else {
+            *held = None; // dropping the handle gives the assertion back
+        }
         Ok(())
     }
 
