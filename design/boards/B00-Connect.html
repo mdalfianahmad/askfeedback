@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>First launch: connect workspace</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+body{margin:0;background:#F1EADE;font-family:'DM Sans',sans-serif;color:#2C2926}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #6B0A0C;outline-offset:2px}
+button{font-family:'DM Sans',sans-serif;cursor:pointer}
+input.key{width:100%;box-sizing:border-box;height:56px;padding:0 16px;border:1px solid #B8A98F;border-radius:6px;background:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;letter-spacing:.08em;color:#2C2926}
+input.key.bad{border:2px solid #792619}
+</style>
+</helmet>
+<div style="min-height:800px;box-sizing:border-box;background:#F1EADE;display:flex;align-items:center;justify-content:center;padding:40px">
+  <div style="width:560px;background:#FBF8F3;border:1px solid #DDD0BB;border-radius:14px;padding:40px;display:flex;flex-direction:column;gap:24px">
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:12px;font-weight:700;letter-spacing:.12em;color:#645C53">FIRST LAUNCH</span>
+      <h1 style="margin:0;font-family:'Libre Baskerville',Georgia,serif;font-weight:400;font-size:32px;line-height:1.25;color:#146B3A">Connect this computer</h1>
+      <div style="font-size:16px;line-height:1.5;color:#645C53">Your classes, events, questions and spreadsheets live online. A workspace key links this computer to them. No account or password.</div>
+    </div>
+
+    <sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:16px;align-items:flex-start">
+        <div style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:500;color:#146B3A">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#146B3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+          {{ doneMsg }}
+        </div>
+        <a href="Main.dc.html" style="display:flex;align-items:center;justify-content:center;height:52px;width:100%;border-radius:6px;background:#6B0A0C;color:#fff;font-size:17px;font-weight:500">Open home</a>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ notDone }}" hint-placeholder-val="{{ true }}">
+    <div role="tablist" style="display:flex;gap:4px;padding:4px;background:#F1EADE;border-radius:8px">
+      <button role="tab" aria-selected="{{ isJoin }}" onClick="{{ pickJoin }}" style="flex:1;height:44px;border:0;border-radius:6px;font-size:15px;font-weight:500;background:{{ joinBg }};color:{{ joinFg }}">I have a key</button>
+      <button role="tab" aria-selected="{{ isNew }}" onClick="{{ pickNew }}" style="flex:1;height:44px;border:0;border-radius:6px;font-size:15px;font-weight:500;background:{{ newBg }};color:{{ newFg }}">Start a new workspace</button>
+    </div>
+
+    <sc-if value="{{ isJoin }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <label for="wk" style="font-size:15px;font-weight:500">Workspace key</label>
+        <input id="wk" class="{{ inputCls }}" value="{{ key }}" onInput="{{ setKey }}" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+        <sc-if value="{{ hasError }}" hint-placeholder-val="{{ false }}">
+          <div role="alert" style="display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;color:#792619">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#792619" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.01"/></svg>
+            <span>That key was not found. Check for typos. Keys have 16 letters and numbers.</span>
+          </div>
+        </sc-if>
+        <div style="font-size:14px;line-height:1.5;color:#645C53">Find it on your other computer: Settings, Workspace, Copy key.</div>
+        <button onClick="{{ connect }}" style="height:52px;border:0;border-radius:6px;background:#6B0A0C;color:#fff;font-size:17px;font-weight:500">Connect</button>
+        <div style="font-size:13px;color:#645C53;text-align:center">Preview: type any key. Keys starting with <b>BAD</b> show the error.</div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isNew }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div style="font-size:15px;line-height:1.5;color:#2C2926">This is your new workspace key. Save it somewhere safe. You need it to connect any other computer.</div>
+        <div style="display:flex;align-items:center;gap:12px;padding:16px;background:#fff;border:1px solid #DDD0BB;border-radius:8px">
+          <div style="flex:1;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;letter-spacing:.08em;color:#2C2926">K7QM-4TX9-WR2D-8HNB</div>
+          <button onClick="{{ copy }}" style="height:44px;padding:0 16px;border-radius:6px;border:1px solid #6B0A0C;background:transparent;color:#6B0A0C;font-size:15px;font-weight:500">{{ copyLabel }}</button>
+        </div>
+        <div style="font-size:14px;line-height:1.5;color:#645C53">Anyone with this key can see and edit your classes, events and responses. Do not share it with your audience.</div>
+        <label style="display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer">
+          <input type="checkbox" checked="{{ saved }}" onChange="{{ toggleSaved }}" style="width:20px;height:20px;accent-color:#6B0A0C">
+          I have saved my key
+        </label>
+        <button onClick="{{ start }}" style="height:52px;border:0;border-radius:6px;background:{{ startBg }};color:#fff;font-size:17px;font-weight:500">Start</button>
+      </div>
+    </sc-if>
+
+    </sc-if>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-top:16px;border-top:1px solid #EEE5D6;font-size:14px;color:#645C53">
+      <span>Connected later? Settings, Workspace.</span>
+      <a href="Main.dc.html" style="color:#6B0A0C;font-weight:500">Preview: skip to home</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { mode: 'join', key: '', err: false, copied: false, saved: false, done: false, msg: '' }; }
+  renderVals() {
+    const s = this.state, join = s.mode === 'join';
+    return {
+      done: s.done, notDone: !s.done, doneMsg: s.msg,
+      isJoin: join, isNew: !join,
+      joinBg: join ? '#fff' : 'transparent', joinFg: join ? '#6B0A0C' : '#645C53',
+      newBg: join ? 'transparent' : '#fff', newFg: join ? '#645C53' : '#6B0A0C',
+      pickJoin: () => this.setState({ mode: 'join' }),
+      pickNew: () => this.setState({ mode: 'new' }),
+      key: s.key, hasError: s.err, inputCls: s.err ? 'key bad' : 'key',
+      setKey: (e) => this.setState({ key: e.target.value.toUpperCase(), err: false }),
+      connect: () => { if (s.key.trim().startsWith('BAD') || !s.key.trim()) this.setState({ err: true }); else this.setState({ done: true, msg: 'Connected. 3 classes and 3 events found.' }); },
+      copyLabel: s.copied ? 'Copied' : 'Copy key',
+      copy: () => this.setState({ copied: true }),
+      saved: s.saved, toggleSaved: () => this.setState({ saved: !s.saved }),
+      startBg: s.saved ? '#6B0A0C' : '#B8A98F',
+      start: () => { if (s.saved) this.setState({ done: true, msg: 'Workspace created. Add your first class or event.' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

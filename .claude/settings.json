@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(git status*)",
+      "Bash(git log*)",
+      "Bash(git diff*)",
+      "Bash(git branch*)",
+      "Bash(git switch*)",
+      "Bash(git pull*)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(npm ci)",
+      "Bash(npm install)",
+      "Bash(npm run *)",
+      "Bash(npx vitest *)",
+      "Bash(npx playwright test *)",
+      "Bash(npx tsc *)",
+      "Bash(npx eslint *)",
+      "Bash(cargo test*)",
+      "Bash(cargo build*)",
+      "Bash(python3 scripts/*)",
+      "Bash(npx playwright install*)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr create *)",
+      "Bash(npm install *)",
+      "Bash(cargo add *)"
+    ],
+    "deny": [
+      "Bash(npx wrangler deploy*)",
+      "Bash(wrangler deploy*)",
+      "Bash(npx wrangler secret *)",
+      "Bash(npx wrangler d1 * --remote*)",
+      "Bash(npx wrangler d1 migrations apply * --remote*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push origin main*)",
+      "Bash(git tag *)",
+      "Read(./.dev.vars)",
+      "Read(./apps/relay/.dev.vars)",
+      "Read(./.env)",
+      "Read(./apps/desktop/.env)",
+      "Bash(gh workflow run*)",
+      "Bash(gh release *)",
+      "Bash(gh secret *)",
+      "Bash(gh variable *)"
+    ]
+  }
+}

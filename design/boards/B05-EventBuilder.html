@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Event: feedback question builder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+body{margin:0;background:#F1EADE;font-family:'DM Sans',sans-serif;color:#2C2926}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #6B0A0C;outline-offset:2px}
+input.plain{border:0;border-bottom:1px solid #B8A98F;background:transparent;font-family:'DM Sans',sans-serif;color:#2C2926;outline-offset:4px}
+input.plain:focus{border-bottom:2px solid #6B0A0C}
+</style>
+</helmet>
+<div style="min-height:900px;box-sizing:border-box;background:#F1EADE;display:flex;flex-direction:column">
+
+  <div style="background:#FBF8F3;border-bottom:1px solid #DDD0BB;padding:14px 56px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+      <a href="Main.dc.html" style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;color:#6B0A0C">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B0A0C" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+        All classes and events
+      </a>
+      <span style="font-size:12px;font-weight:700;letter-spacing:.12em;padding:5px 10px;border-radius:4px;color:#fff;background:#792619">EVENT</span>
+      <span style="font-size:14px;color:#645C53">Changes save as you type</span>
+    </div>
+    <a href="EventLive.dc.html" style="display:flex;align-items:center;gap:8px;height:46px;padding:0 22px;border-radius:6px;background:#6B0A0C;color:#fff;font-size:16px;font-weight:500">
+      Start collecting responses
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+
+  <div style="display:flex;justify-content:center;gap:16px;padding:32px 56px 64px;align-items:flex-start">
+    <div style="width:100%;max-width:760px;display:flex;flex-direction:column;gap:16px">
+
+      <div style="background:#fff;border:1px solid #DDD0BB;border-radius:10px;overflow:hidden">
+        <div style="height:10px;background:#6B0A0C"></div>
+        <div style="padding:24px 28px 28px;display:flex;flex-direction:column;gap:14px">
+          <input class="plain" aria-label="Form title" value="Annual Community Dinner" style="font-family:'Libre Baskerville',Georgia,serif;font-size:30px;padding:6px 0;color:#146B3A">
+          <input class="plain" aria-label="Form description" value="Thank you for joining us. Your answers help us plan the next one." style="font-size:16px;padding:6px 0;color:#645C53">
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:12px;background:#FBF8F3;border:1px dashed #B8A98F;border-radius:8px;padding:12px 16px;font-size:14px;color:#645C53;line-height:1.5">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#146B3A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.01"/></svg>
+        <span>These questions were kept from the last time you ran this event. Edit or delete any of them. Each question becomes a column in this event's spreadsheet.</span>
+      </div>
+
+      <sc-for list="{{ qs }}" as="q" hint-placeholder-count="3">
+        <div style="{{ q.cardStyle }}">
+          <sc-if value="{{ q.active }}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;flex-direction:column;gap:18px">
+              <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+                <div style="flex:1 1 320px;display:flex;flex-direction:column;gap:6px">
+                  <label style="font-size:13px;color:#645C53;font-weight:500">Question {{ q.num }}</label>
+                  <input class="plain" aria-label="Question text" value="{{ q.text }}" onInput="{{ q.setText }}" style="font-size:18px;padding:8px 0">
+                </div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px" role="group" aria-label="Answer type">
+                <sc-for list="{{ q.pills }}" as="p" hint-placeholder-count="4">
+                  <button onClick="{{ p.pick }}" style="{{ p.style }}">{{ p.label }}</button>
+                </sc-for>
+              </div>
+              <sc-if value="{{ q.isShort }}" hint-placeholder-val="{{ false }}">
+                <div style="width:55%;border-bottom:1px dotted #8a7d68;padding:6px 0;font-size:15px;color:#645C53">Short answer text</div>
+              </sc-if>
+              <sc-if value="{{ q.isPara }}" hint-placeholder-val="{{ false }}">
+                <div style="width:85%;border-bottom:1px dotted #8a7d68;padding:6px 0;font-size:15px;color:#645C53">Long answer text</div>
+              </sc-if>
+              <sc-if value="{{ q.hasOpts }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-direction:column;gap:10px">
+                  <sc-for list="{{ q.opts }}" as="o" hint-placeholder-count="3">
+                    <div style="display:flex;align-items:center;gap:12px">
+                      <span style="{{ q.markStyle }}"></span>
+                      <input class="plain" aria-label="Option text" value="{{ o.text }}" onInput="{{ o.setText }}" style="flex:1;font-size:16px;padding:6px 0">
+                      <button onClick="{{ o.del }}" aria-label="Remove option" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#645C53" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                      </button>
+                    </div>
+                  </sc-for>
+                  <button onClick="{{ q.addOpt }}" style="width:fit-content;height:44px;padding:0 4px;border:0;background:transparent;color:#6B0A0C;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:500;cursor:pointer">+ Add option</button>
+                </div>
+              </sc-if>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;border-top:1px solid #EEE5D6;padding-top:12px">
+                <button onClick="{{ q.dup }}" style="height:44px;padding:0 14px;border:0;background:transparent;color:#2C2926;font-family:'DM Sans',sans-serif;font-size:15px;cursor:pointer">Duplicate</button>
+                <button onClick="{{ q.del }}" style="height:44px;padding:0 14px;border:0;background:transparent;color:#6B0A0C;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:500;cursor:pointer">Delete</button>
+                <button onClick="{{ q.toggleReq }}" role="switch" aria-checked="{{ q.req }}" style="display:flex;align-items:center;gap:10px;height:44px;padding:0 6px 0 14px;border:0;border-left:1px solid #DDD0BB;background:transparent;font-family:'DM Sans',sans-serif;font-size:15px;color:#2C2926;cursor:pointer">
+                  Required
+                  <span style="{{ q.trackStyle }}"><span style="{{ q.knobStyle }}"></span></span>
+                </button>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ q.inactive }}" hint-placeholder-val="{{ false }}">
+            <button onClick="{{ q.select }}" style="display:flex;flex-direction:column;gap:12px;cursor:pointer;width:100%;border:0;background:transparent;padding:0;margin:0;text-align:left;font:inherit;color:inherit">
+              <div style="font-size:18px;color:#2C2926">{{ q.num }}. {{ q.text }}<sc-if value="{{ q.req }}" hint-placeholder-val="{{ false }}"><span style="color:#6B0A0C"> *</span></sc-if></div>
+              <div style="font-size:14px;color:#645C53">{{ q.typeLabel }}<sc-if value="{{ q.hasOpts }}" hint-placeholder-val="{{ false }}"> · {{ q.optCount }} options</sc-if></div>
+            </button>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="position:sticky;top:24px;display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #DDD0BB;border-radius:10px;padding:8px">
+      <button onClick="{{ addQ }}" aria-label="Add question" title="Add question" style="width:48px;height:48px;border:0;border-radius:8px;background:#6B0A0C;cursor:pointer;display:flex;align-items:center;justify-content:center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){
+    super(p);
+    this.nid = 10;
+    this.state = { active: 2, qs: [
+      { id:1, text:'What did you enjoy most about the evening?', type:'para', req:false, opts:[] },
+      { id:2, text:'How did you hear about this event?', type:'mc', req:true, opts:[{id:1,text:'Friend or family'},{id:2,text:'Social media'},{id:3,text:'Poster or flyer'},{id:4,text:'Other'}] },
+      { id:3, text:'Which parts did you attend?', type:'cb', req:false, opts:[{id:1,text:'Dinner'},{id:2,text:'Performance'},{id:3,text:'Silent auction'}] },
+      { id:4, text:'Anything we should change next time?', type:'para', req:false, opts:[] },
+      { id:5, text:'Your name (optional)', type:'short', req:false, opts:[] }
+    ]};
+  }
+  upd(id, fn){ this.setState({ qs: this.state.qs.map(q => q.id === id ? fn(q) : q) }); }
+  renderVals() {
+    const labels = { short:'Short answer', para:'Paragraph', mc:'Multiple choice', cb:'Checkboxes' };
+    const pill = on => 'height:40px;padding:0 16px;border-radius:999px;font-family:"DM Sans",sans-serif;font-size:14px;font-weight:500;cursor:pointer;' + (on ? 'background:#6B0A0C;color:#fff;border:1px solid #6B0A0C' : 'background:transparent;color:#2C2926;border:1px solid #B8A98F');
+    const qs = this.state.qs.map((q, i) => {
+      const active = q.id === this.state.active;
+      const hasOpts = q.type === 'mc' || q.type === 'cb';
+      return {
+        num: i + 1, text: q.text, req: q.req, active, inactive: !active,
+        cardStyle: 'background:#fff;border-radius:10px;padding:24px 28px;box-sizing:border-box;' + (active ? 'border:2px solid #6B0A0C;box-shadow:0 6px 18px rgba(61,0,0,.10)' : 'border:1px solid #DDD0BB'),
+        isShort: q.type === 'short', isPara: q.type === 'para', hasOpts, typeLabel: labels[q.type], optCount: q.opts.length,
+        markStyle: 'width:18px;height:18px;box-sizing:border-box;border:2px solid #8a7d68;display:inline-block;flex:none;border-radius:' + (q.type === 'mc' ? '50%' : '3px'),
+        trackStyle: 'width:44px;height:26px;border-radius:999px;display:flex;align-items:center;padding:0 3px;box-sizing:border-box;justify-content:' + (q.req ? 'flex-end' : 'flex-start') + ';background:' + (q.req ? '#146B3A' : '#B8A98F'),
+        knobStyle: 'width:20px;height:20px;border-radius:50%;background:#fff;display:block',
+        pills: Object.keys(labels).map(k => ({ label: labels[k], style: pill(q.type === k), pick: () => this.upd(q.id, x => ({ ...x, type: k, opts: (k === 'mc' || k === 'cb') && x.opts.length === 0 ? [{ id: 1, text: 'Option 1' }] : x.opts })) })),
+        opts: q.opts.map(o => ({ text: o.text,
+          setText: e => this.upd(q.id, x => ({ ...x, opts: x.opts.map(y => y.id === o.id ? { ...y, text: e.target.value } : y) })),
+          del: () => this.upd(q.id, x => ({ ...x, opts: x.opts.filter(y => y.id !== o.id) })) })),
+        addOpt: () => this.upd(q.id, x => ({ ...x, opts: [...x.opts, { id: ++this.nid, text: 'Option ' + (x.opts.length + 1) }] })),
+        setText: e => this.upd(q.id, x => ({ ...x, text: e.target.value })),
+        toggleReq: () => this.upd(q.id, x => ({ ...x, req: !x.req })),
+        select: () => this.setState({ active: q.id }),
+        del: () => { const rest = this.state.qs.filter(x => x.id !== q.id); this.setState({ qs: rest, active: rest.length ? rest[Math.max(0, i - 1)].id : null }); },
+        dup: () => { const c = { ...q, id: ++this.nid }; const a = [...this.state.qs]; a.splice(i + 1, 0, c); this.setState({ qs: a, active: c.id }); }
+      };
+    });
+    return { qs, addQ: () => { const id = ++this.nid; this.setState({ qs: [...this.state.qs, { id, text: 'Untitled question', type: 'short', req: false, opts: [] }], active: id }); } };
+  }
+}
+</script>
+</body>
+</html>

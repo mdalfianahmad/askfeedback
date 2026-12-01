@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+target/
+coverage/
+playwright-report/
+test-results/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+!.dev.vars.example
+*.key
+*.pem
+.DS_Store
+Thumbs.db
