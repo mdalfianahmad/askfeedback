@@ -151,3 +151,34 @@ describe('S1 review: Fullscreen double click', () => {
     expect((screen.getByRole('button', { name: 'Fullscreen' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe('QR window follows the host screen', () => {
+  it('US-033-AC5: a qr-update event changes the name and the window shows it', async () => {
+    render(<QrScreen kind="class" name={classQr.name} url={classQr.url} />);
+    expect(screen.getByText(classQr.name)).toBeTruthy();
+    await act(async () => {
+      await emit('qr-update', { name: 'Contracts 102', url: classQr.url });
+    });
+    expect(await screen.findByText('Contracts 102')).toBeTruthy();
+    expect(screen.queryByText(classQr.name)).toBeNull();
+  });
+
+  it('US-034-AC3: a qr-update with a different base address redraws the code and the printed address with the same path', async () => {
+    const { svgToMatrix, decode } = await import('./qr-test-helpers.ts');
+    render(<QrScreen kind="class" name={classQr.name} url={classQr.url} />);
+    await act(async () => {
+      await emit('qr-update', { name: classQr.name, url: 'https://ask.example.org/c/MN4K7Q' });
+    });
+    expect(await screen.findByText('ask.example.org/c/MN4K7Q')).toBeTruthy();
+    const svg = document.querySelector('.qr-tile svg') as SVGSVGElement;
+    expect(decode(svgToMatrix(svg))).toBe('https://ask.example.org/c/MN4K7Q');
+  });
+
+  it('US-034-AC3: an update with an address that is not http(s) is ignored', async () => {
+    render(<QrScreen kind="class" name={classQr.name} url={classQr.url} />);
+    await act(async () => {
+      await emit('qr-update', { name: 'x', url: 'javascript:alert(1)' });
+    });
+    expect(screen.getByText('localhost:8787/c/MN4K7Q')).toBeTruthy();
+  });
+});

@@ -26,6 +26,10 @@ export interface HarnessOptions {
   keyGetError?: string;
   keySetError?: string;
   fetch?: FetchHandler;
+  /** Answers for commands the harness does not know (qr_open, ...). Return undefined to fall through. */
+  ipc?: (cmd: string, args: unknown) => unknown;
+  /** Mock the Tauri event system so `emit` reaches `listen` (S8: qr-fullscreen-changed, qr-closed, ...). */
+  events?: boolean;
 }
 
 export function errorBody(code: string, message = code) {
@@ -40,6 +44,8 @@ export function setupHarness(opts: HarnessOptions = {}): Harness {
   mockIPC((cmd, args) => {
     log.push({ kind: 'ipc', cmd, args });
     const a = args as { key?: string };
+    const custom = opts.ipc?.(cmd, args);
+    if (custom !== undefined) return custom;
     switch (cmd) {
       case 'key_get':
         if (opts.keyGetError) throw new Error(opts.keyGetError);
@@ -64,7 +70,7 @@ export function setupHarness(opts: HarnessOptions = {}): Harness {
       default:
         return null;
     }
-  });
+  }, opts.events ? { shouldMockEvents: true } : undefined);
   const handler: FetchHandler = opts.fetch ?? (() => ({ status: 200, body: { ok: true } }));
   vi.stubGlobal(
     'fetch',

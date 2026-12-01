@@ -143,3 +143,8 @@ export function redactKeys(text: string): string {
   }
   return out + text.slice(at);
 }
+
+/** STUB (replaced in the feat commit): the public address printed in a QR code. */
+export function itemUrl(_base: string, _kind: ItemKind, _code: string): string {
+  return '';
+}
