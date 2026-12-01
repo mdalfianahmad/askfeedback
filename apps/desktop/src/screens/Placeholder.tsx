@@ -6,11 +6,11 @@ import type { ItemRoute } from '../router.ts';
 const TITLES: Record<ItemRoute['name'], string> = { class: 'Class', builder: 'Event builder', event: 'Event' };
 
 export function Placeholder({ route }: { route: ItemRoute }) {
-  const { name } = useItem(route.itemId);
+  const { item, name, update } = useItem(route.itemId);
   return (
     <div className="page">
       <div className="page-inner">
-        <ItemHeader title={name} />
+        <ItemHeader item={item} title={name} onRenamed={update} />
         <p className="muted" data-testid="screen-name">
           {TITLES[route.name]}
         </p>

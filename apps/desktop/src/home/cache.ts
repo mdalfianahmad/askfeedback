@@ -37,3 +37,9 @@ export function loadHome(): CachedHome | null {
   const items = v.items.filter((i): i is CachedItem => !!i && typeof i.id === 'string' && typeof i.name === 'string' && (i.kind === 'class' || i.kind === 'event'));
   return { items, archivedCount: typeof v.archivedCount === 'number' ? v.archivedCount : 0 };
 }
+
+/** After this computer archives or deletes an item, drop it from the cached list so Home does not flash it. */
+export function forgetItem(id: string): void {
+  const c = loadHome();
+  if (c) homeCache.set({ items: c.items.filter((i) => i.id !== id), archivedCount: c.archivedCount } satisfies CachedHome);
+}
