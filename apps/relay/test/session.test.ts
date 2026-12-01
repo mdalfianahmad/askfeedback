@@ -96,7 +96,7 @@ const extras: SeedFixture = {
     // Queued work for the open class: one unwritten submission and one pending job (US-022-AC4).
     {
       sql: `INSERT INTO submissions (submission_id, sitting_id, item_id, received_at, row_number, payload_json, sheet_status)
-            VALUES ('0123456789abcdef0123456789abcde0', ?, ?, ?, 16, '{"text":"Queued?"}', 'pending')`,
+            VALUES ('0123456789abcdef0123456789abcde0', ?, ?, ?, 15, '{"text":"Queued?"}', 'pending')`,
       params: [CONTRACTS_OPEN_SITTING, CONTRACTS.id, TEST_NOW - 60_000],
     },
     {
