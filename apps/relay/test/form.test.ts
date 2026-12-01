@@ -37,7 +37,9 @@ interface Form {
 const q = (over: Partial<Q> = {}): Q => ({ text: 'New question?', type: 'short', required: false, options: [], ...over });
 const put = (id: string, body: unknown, opts?: CallOptions) => api(opts).put(`/api/items/${id}/form`, body);
 const getForm = async (id: string) => (await json<{ form: Form }>(await api().get(`/api/items/${id}`))).form;
-const both = async () => [await snapshot(db, FORM_ITEMS), await snapshot(db, QUESTIONS)];
+const KV = 'SELECT * FROM kv ORDER BY key';
+/** Every table the form replace batch writes: items, form_questions and the kv claim row. */
+const both = async () => [await snapshot(db, FORM_ITEMS), await snapshot(db, QUESTIONS), await snapshot(db, KV)];
 
 beforeAll(async () => {
   await resetTables(db, ['workspace', 'rate_counters']);
@@ -86,12 +88,21 @@ describe('US-045 autosave versions', () => {
     expect(await both()).toEqual(before);
   });
 
-  it('US-045-AC7: with a fault injected after the first statement of the replace batch, the previous form is intact', async () => {
+  it('US-045-AC7: with a fault injected after the items update of the replace batch, the previous form is intact', async () => {
     const before = await both();
-    const res = await put(OPEN_HOUSE.id, { title: 'Broken', description: '', version: 1, questions: [q(), q()] }, { hooks: { batchFault: (i) => i === 1 } });
+    // Statement 0 claims the kv token, statement 1 updates items; the fault lands before the question delete.
+    const res = await put(OPEN_HOUSE.id, { title: 'Broken', description: '', version: 1, questions: [q(), q()] }, { hooks: { batchFault: (i) => i === 2 } });
     expect(res.status).toBe(500);
     expect(await both()).toEqual(before);
     expect((await getForm(OPEN_HOUSE.id)).questions).toHaveLength(5);
+  });
+
+  it('US-045-AC7: a completed replace leaves no form.put claim row behind in kv', async () => {
+    expect((await put(OPEN_HOUSE.id, { title: 'One', description: '', version: 1, questions: [q()] })).status).toBe(200);
+    expect((await put(OPEN_HOUSE.id, { title: 'Two', description: '', version: 2, questions: [q(), q()] })).status).toBe(200);
+    // A refused save (stale version) leaves none either.
+    expect((await put(OPEN_HOUSE.id, { title: 'Stale', description: '', version: 1, questions: [] })).status).toBe(409);
+    expect(await snapshot(db, "SELECT key FROM kv WHERE key LIKE 'form.put:%'")).toEqual([]);
   });
 
   it('question ids from another item are not reused; repeated ids get fresh ones', async () => {
