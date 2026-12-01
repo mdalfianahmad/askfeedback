@@ -29,12 +29,16 @@ test('US-084-AC1: fonts are bundled: DM Sans and Libre Baskerville load from the
   page.on('request', (r) => requested.push(r.url()));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Ask & Feedback' })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  const loaded = await page.evaluate(() => ({
-    dm: document.fonts.check('16px "DM Sans"'),
-    lb: document.fonts.check('16px "Libre Baskerville"'),
+  const loaded = await page.evaluate(async () => ({
+    dm: (await document.fonts.load('400 16px "DM Sans"', 'Ask')).length,
+    lb: (await document.fonts.load('700 40px "Libre Baskerville"', 'Ask')).length,
+    body: getComputedStyle(document.body).fontFamily,
+    h1: getComputedStyle(document.querySelector('h1')!).fontFamily,
   }));
-  expect(loaded).toEqual({ dm: true, lb: true });
+  expect(loaded.dm).toBeGreaterThan(0);
+  expect(loaded.lb).toBeGreaterThan(0);
+  expect(loaded.body).toMatch(/^"?DM Sans"?/);
+  expect(loaded.h1).toMatch(/^"?Libre Baskerville"?/);
   expect(requested.filter((u) => /fonts\.(googleapis|gstatic)\.com/.test(u))).toEqual([]);
   expect(requested.filter((u) => /\.woff2?$/.test(u)).every((u) => u.startsWith('http://localhost:4173/'))).toBe(true);
 });
