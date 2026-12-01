@@ -13,8 +13,9 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 
 ## Open items
 
-- US-092-AC6 (used-by half): S0 checked structurally only; S3, S5 and S6 must each import the shared schema in their request path and test it.
+- US-092-AC6 (used-by half): S0 checked structurally only; S3 and S5 must each import the shared schema in their request path and test it. Desktop half done by S6 (`apps/desktop/src/api/client.test.ts`).
 - US-033-AC1/AC2, US-036-AC2: real window behaviour proven only by owner TV checks.
 - US-086-AC4, US-087-AC4: real window restore/focus proven only by unit-tested rules; owner checks in QA pass.
+- US-086-AC2/AC3: layout/no-scroll tests cover Connect, Home, Settings only; S8 adds class live, S9 adds builder and event live to e2e/desktop/layout.spec.ts.
 
 ## Accepted in writing (will not be closed)

@@ -139,3 +139,9 @@ Entry format:
   - Fixture IPC mock (`e2e/desktop/fixtures.ts`) has an in-page credential store; `test.use({ storedKey })` sets the key present at launch.
   - Unknown-key e2e tests count as failed attempts on the local relay (4 per run); the db reset at start clears them.
   - S7: Home must read items through `useSession().api`, poll with `usePoller` (10 s), and use `homeCache`. Any 401 is handled; do not catch it to retry.
+- Review fixes (owner decisions, same session):
+  - US-086-AC2 and US-086-AC3 are PARTIAL: the layout and no-"Preview:" tests cover Connect, Home and Settings only. S8 adds class live and S9 adds builder and event live to `e2e/desktop/layout.spec.ts`.
+  - Global 401 handler (`src/session/Session.tsx`): acts only on `KEY_INVALID`; ignores a 401 whose request carried a key that is no longer in memory; re-reads the store and adopts a newer key if one is there; with a `workspace-key-pending` entry it verifies that key first (200 commits it, 401 deletes it and disconnects, no answer keeps both entries for the next launch and shows Connect without deleting). The client passes the key each request carried to the handler.
+  - The Settings status poller is paused while a rotation is in flight.
+  - Key redaction (`redactKeys` in shared, `redact` in Rust, same rule): any run of key characters and dashes with 16+ key characters is redacted whole, so keys glued to letters (`UK7QM…`, `keyK7QM-…`) are caught; spaced keys are runs of 4+ space-separated 4-character groups.
+  - US-004-AC5/AC6 owner steps unchanged; US-086-AC4 and US-087-AC4 accepted by the owner as unit-tested rules (LEDGER open item).
