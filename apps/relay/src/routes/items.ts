@@ -76,12 +76,41 @@ const sessionOpen = (c: Context) => fail(c, 409, 'SESSION_OPEN', MESSAGES.SESSIO
 const nameTaken = (c: Context, kind: Kind) =>
   fail(c, 409, 'NAME_TAKEN', kind === 'class' ? 'A class with this name already exists.' : 'An event with this name already exists.');
 
-/** US-014-AC2 in JavaScript (Unicode case); the write statements repeat it in SQL for ASCII races. */
-async function isNameTaken(db: D1Database, kind: Kind, name: string, exceptId?: string): Promise<boolean> {
-  const rows = await db.prepare('SELECT id, name FROM items WHERE kind = ? AND deleted_at IS NULL').bind(kind).all<{ id: string; name: string }>();
-  const key = nameKey(name);
-  return rows.results.some((r) => r.id !== exceptId && nameKey(r.name) === key);
+/**
+ * US-014-AC2 name uniqueness without a read-then-write race. Names are compared in JavaScript
+ * (Unicode case), so every name write carries a compare-and-swap on the `kv` row below: the write
+ * lands only if no other name write happened since this request read the names.
+ */
+const NAMES_VERSION = 'items.names_version';
+/** A writer that keeps losing the swap gives up after this many rounds (500). */
+const NAME_ROUNDS = 8;
+
+interface NameSnapshot {
+  version: string;
+  taken: boolean;
 }
+
+async function readNames(db: D1Database, kind: Kind, name: string, exceptId?: string): Promise<NameSnapshot> {
+  const [version, rows] = await db.batch([
+    db.prepare('SELECT value FROM kv WHERE key = ?').bind(NAMES_VERSION),
+    db.prepare('SELECT id, name FROM items WHERE kind = ? AND deleted_at IS NULL').bind(kind),
+  ]);
+  const key = nameKey(name);
+  const names = rows!.results as { id: string; name: string }[];
+  return {
+    version: (version!.results[0] as { value: string } | undefined)?.value ?? '',
+    taken: names.some((r) => r.id !== exceptId && nameKey(r.name) === key),
+  };
+}
+
+/** First statement of every name write: swap the version from `seen` to `token`, or change nothing. */
+const swapNamesVersion = (db: D1Database, seen: string, token: string) =>
+  db
+    .prepare('INSERT INTO kv (key, value) VALUES (?1, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE kv.value = ?2')
+    .bind(NAMES_VERSION, seen, token);
+
+/** SQL condition: this batch's swap won. */
+const SWAP_WON = `(SELECT value FROM kv WHERE key = '${NAMES_VERSION}') = ?`;
 
 async function itemResponse(c: Context<AppEnv>, id: string, status: 200 | 201 = 200): Promise<Response> {
   const row = await loadRow(c.env.DB, id);
@@ -128,7 +157,7 @@ async function getItem(c: Context<AppEnv>): Promise<Response> {
   });
 }
 
-/** POST /api/items (US-013, US-014): item row and create_spreadsheet job in one batch. */
+/** POST /api/items (US-013, US-014): name swap, item row and create_spreadsheet job in one batch. */
 async function createItem(c: Context<AppEnv>): Promise<Response> {
   const body = await readBody(c, 'POST /api/items');
   if (!body.ok) return body.response;
@@ -137,24 +166,29 @@ async function createItem(c: Context<AppEnv>): Promise<Response> {
   if (name === null) return validationError(c, 'name');
 
   const db = c.env.DB;
-  if (await isNameTaken(db, kind, name)) return nameTaken(c, kind);
-
   const now = clockFrom(c.env).now();
   const nextCode = testHooks(c.env).codeGen ?? generateItemCode;
-  for (let attempt = 0; attempt <= CODE_RETRIES; attempt++) {
+  let codeTries = 0;
+  for (let round = 0; round < NAME_ROUNDS; round++) {
+    const names = await readNames(db, kind, name);
+    if (names.taken) return nameTaken(c, kind);
+    const token = crypto.randomUUID();
     const id = newId('it');
     const code = nextCode();
+    codeTries += 1;
     const form = kind === 'event' ? [name, ''] : [null, null];
     let results: D1Result[];
     try {
       results = await runBatch(c.env, [
+        swapNamesVersion(db, names.version, token),
         db
           .prepare(
             `INSERT INTO items (id, kind, name, code, form_title, form_description, form_version, spreadsheet_state, created_at, updated_at)
              SELECT ?, ?, ?, ?, ?, ?, 1, 'pending', ?, ?
-             WHERE NOT EXISTS (SELECT 1 FROM items WHERE kind = ? AND deleted_at IS NULL AND lower(name) = lower(?))`,
+             WHERE ${SWAP_WON}
+               AND NOT EXISTS (SELECT 1 FROM items WHERE kind = ? AND deleted_at IS NULL AND lower(name) = lower(?))`,
           )
-          .bind(id, kind, name, code, form[0], form[1], now, now, kind, name),
+          .bind(id, kind, name, code, form[0], form[1], now, now, token, kind, name),
         db
           .prepare(
             `INSERT INTO sheet_jobs (id, item_id, sitting_id, kind, status, attempts, next_attempt_at, created_at)
@@ -164,13 +198,17 @@ async function createItem(c: Context<AppEnv>): Promise<Response> {
           .bind(newId('jb'), id, now, now, id),
       ]);
     } catch (err) {
-      if (err instanceof Error && /UNIQUE constraint failed: items\.code/.test(err.message)) continue;
-      throw err;
+      const collision = err instanceof Error && /UNIQUE constraint failed: items\.code/.test(err.message);
+      if (collision && codeTries <= CODE_RETRIES) {
+        round -= 1; // a code collision is not a lost name round
+        continue;
+      }
+      throw collision ? new Error('no free item code after retries') : err;
     }
-    if (results[0]!.meta.changes !== 1) return nameTaken(c, kind);
-    return itemResponse(c, id, 201);
+    if (results[1]!.meta.changes === 1) return itemResponse(c, id, 201);
+    // Another name write won the swap: read the names again.
   }
-  throw new Error('no free item code after retries');
+  throw new Error('item name check kept losing to concurrent writes');
 }
 
 async function rename(c: Context<AppEnv>, row: ItemRow, rawName: string): Promise<Response> {
@@ -178,28 +216,33 @@ async function rename(c: Context<AppEnv>, row: ItemRow, rawName: string): Promis
   if (name === null) return validationError(c, 'name');
   if (name === row.name) return c.json(toApi(row));
   const db = c.env.DB;
-  if (await isNameTaken(db, row.kind, name, row.id)) return nameTaken(c, row.kind);
-
   const now = clockFrom(c.env).now();
-  const results = await runBatch(c.env, [
-    db
-      .prepare(
-        `UPDATE items SET name = ?, updated_at = ?
-         WHERE id = ? AND deleted_at IS NULL
-           AND NOT EXISTS (SELECT 1 FROM items o WHERE o.kind = items.kind AND o.id <> items.id
-                           AND o.deleted_at IS NULL AND lower(o.name) = lower(?))`,
-      )
-      .bind(name, now, row.id, name),
-    db
-      .prepare(
-        `INSERT INTO sheet_jobs (id, item_id, sitting_id, kind, status, attempts, next_attempt_at, created_at)
-         SELECT ?, ?, NULL, 'rename_spreadsheet', 'pending', 0, ?, ?
-         WHERE EXISTS (SELECT 1 FROM items WHERE id = ? AND name = ? AND updated_at = ?)`,
-      )
-      .bind(newId('jb'), row.id, now, now, row.id, name, now),
-  ]);
-  if (results[0]!.meta.changes !== 1) return (await loadRow(db, row.id)) ? nameTaken(c, row.kind) : notFound(c);
-  return itemResponse(c, row.id);
+  for (let round = 0; round < NAME_ROUNDS; round++) {
+    const names = await readNames(db, row.kind, name, row.id);
+    if (names.taken) return nameTaken(c, row.kind);
+    const token = crypto.randomUUID();
+    const results = await runBatch(c.env, [
+      swapNamesVersion(db, names.version, token),
+      db
+        .prepare(
+          `UPDATE items SET name = ?, updated_at = ?
+           WHERE id = ? AND deleted_at IS NULL AND ${SWAP_WON}
+             AND NOT EXISTS (SELECT 1 FROM items o WHERE o.kind = items.kind AND o.id <> items.id
+                             AND o.deleted_at IS NULL AND lower(o.name) = lower(?))`,
+        )
+        .bind(name, now, row.id, token, name),
+      db
+        .prepare(
+          `INSERT INTO sheet_jobs (id, item_id, sitting_id, kind, status, attempts, next_attempt_at, created_at)
+           SELECT ?, ?, NULL, 'rename_spreadsheet', 'pending', 0, ?, ?
+           WHERE EXISTS (SELECT 1 FROM items WHERE id = ? AND name = ? AND updated_at = ?) AND ${SWAP_WON}`,
+        )
+        .bind(newId('jb'), row.id, now, now, row.id, name, now, token),
+    ]);
+    if (results[1]!.meta.changes === 1) return itemResponse(c, row.id);
+    if (!(await loadRow(db, row.id))) return notFound(c);
+  }
+  throw new Error('item name check kept losing to concurrent writes');
 }
 
 async function setArchived(c: Context<AppEnv>, row: ItemRow, archived: boolean): Promise<Response> {
