@@ -27,8 +27,22 @@ pub enum Placement {
 
 /// Keep the restored window when its title strip is on some monitor; otherwise centre it on the primary.
 pub fn placement(window: Rect, monitors: &[Rect], primary: Rect) -> Placement {
-    let _ = (window, monitors, primary);
-    Placement::Keep
+    if monitors.is_empty() {
+        return Placement::Keep;
+    }
+    // Three points along the title strip: the window can be dragged if any of them is on a monitor.
+    let y = window.y as i64 + 16;
+    let x0 = window.x as i64;
+    let w = window.width as i64;
+    let points = [(x0 + 16.min(w / 2), y), (x0 + w / 2, y), (x0 + (w - 16).max(w / 2), y)];
+    if points.iter().any(|&(px, py)| monitors.iter().any(|m| m.contains(px, py))) {
+        return Placement::Keep;
+    }
+    let centre = |origin: i32, outer: u32, inner: u32| origin + ((outer as i64 - inner as i64) / 2).max(0) as i32;
+    Placement::CentreOnPrimary {
+        x: centre(primary.x, primary.width, window.width),
+        y: centre(primary.y, primary.height, window.height),
+    }
 }
 
 /// What the single-instance callback needs from the main window.
@@ -40,13 +54,69 @@ pub trait MainWindow {
 
 /// US-087-AC4: a second launch focuses the existing main window instead of opening another.
 pub fn focus_existing(window: Option<&impl MainWindow>) {
-    let _ = window;
+    if let Some(w) = window {
+        w.unminimize();
+        w.show();
+        w.set_focus();
+    }
 }
 
 /// US-009-AC1: the windows `qr_close_all` closes.
 pub fn qr_labels<'a>(labels: impl IntoIterator<Item = &'a str>) -> Vec<String> {
-    let _ = labels.into_iter();
-    Vec::new()
+    labels.into_iter().filter(|l| l.starts_with("qr-")).map(str::to_string).collect()
+}
+
+// ---- Tauri wiring (thin) ----
+
+use tauri::{Manager, Runtime, WebviewWindow};
+
+impl<R: Runtime> MainWindow for WebviewWindow<R> {
+    fn unminimize(&self) {
+        let _ = WebviewWindow::unminimize(self);
+    }
+    fn show(&self) {
+        let _ = WebviewWindow::show(self);
+    }
+    fn set_focus(&self) {
+        let _ = WebviewWindow::set_focus(self);
+    }
+}
+
+fn rect(pos: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>) -> Rect {
+    Rect { x: pos.x, y: pos.y, width: size.width, height: size.height }
+}
+
+/// Restore the saved size and position, then apply the off-screen rule (US-086-AC4).
+pub fn restore_main<R: Runtime>(window: &WebviewWindow<R>) {
+    use tauri_plugin_window_state::{StateFlags, WindowExt};
+    let _ = window.restore_state(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED);
+    let (Ok(pos), Ok(size)) = (window.outer_position(), window.outer_size()) else { return };
+    let monitors: Vec<Rect> = window
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(|m| rect(*m.position(), *m.size()))
+        .collect();
+    let Some(primary) = window.primary_monitor().ok().flatten().map(|m| rect(*m.position(), *m.size())) else { return };
+    if let Placement::CentreOnPrimary { x, y } = placement(rect(pos, size), &monitors, primary) {
+        let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+}
+
+/// US-087-AC4: the single-instance callback.
+pub fn on_second_instance<R: Runtime>(app: &tauri::AppHandle<R>) {
+    focus_existing(app.get_webview_window("main").as_ref());
+}
+
+/// US-009-AC1: close every QR window. JS wrapper: src/native/windows.ts.
+#[tauri::command]
+pub fn qr_close_all<R: Runtime>(app: tauri::AppHandle<R>) {
+    let windows = app.webview_windows();
+    for label in qr_labels(windows.keys().map(String::as_str)) {
+        if let Some(w) = windows.get(&label) {
+            let _ = w.close();
+        }
+    }
 }
 
 #[cfg(test)]
