@@ -2,11 +2,13 @@
 
 pub mod credentials;
 pub mod display;
+pub mod keepawake;
 pub mod qr_sync;
+pub mod quit;
 pub mod redact;
 pub mod windows;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -37,6 +39,8 @@ pub fn run() {
         })
         .manage(display::fullscreen::DisplayState::default())
         .manage(credentials::CredentialStore::default())
+        .manage(keepawake::SystemKeepAwake::default())
+        .manage(quit::QuitState::default())
         .invoke_handler(tauri::generate_handler![
             display::commands::qr_open,
             display::commands::qr_fullscreen,
@@ -52,6 +56,9 @@ pub fn run() {
             windows::qr_close_all,
             qr_sync::qr_update,
             qr_sync::qr_close,
+            keepawake::keepawake_set,
+            quit::open_session_set,
+            quit::app_quit,
         ])
         .on_window_event(|window, event| {
             // A QR window went away: the host screen stops counting it (keep-awake, US-039).
@@ -68,8 +75,20 @@ pub fn run() {
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Ask & Feedback");
+        .build(tauri::generate_context!())
+        .expect("error while building Ask & Feedback")
+        .run(|app, event| match event {
+            // US-087-AC2: a user-initiated quit with an open session is held back; the host screen asks.
+            tauri::RunEvent::ExitRequested { api, code, .. } => {
+                if app.state::<quit::QuitState>().action(code.is_none()) == quit::ExitAction::Ask {
+                    api.prevent_exit();
+                    let _ = app.emit("quit-requested", ());
+                }
+            }
+            // US-039-AC1: the display assertion is given back on every exit path.
+            tauri::RunEvent::Exit => app.state::<keepawake::SystemKeepAwake>().release(),
+            _ => {}
+        });
 }
 
 #[cfg(test)]
