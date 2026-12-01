@@ -20,7 +20,9 @@
     }
   ],
   // Every minute: auto-stop after 12 hours, rate-counter cleanup (S3), Google work (S4).
-  "triggers": { "crons": ["* * * * *"] },
+  // 19:00 UTC daily: purge written submissions past 30 days (US-089).
+  // Sunday 19:05 UTC: Google token keep-alive (US-090). Cloudflare cron: UTC, SUN accepted.
+  "triggers": { "crons": ["* * * * *", "0 19 * * *", "5 19 * * SUN"] },
   // The audience phone app (apps/relay/audience) builds into this directory.
   "assets": {
     "directory": "./dist/public",

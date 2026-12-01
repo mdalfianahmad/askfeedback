@@ -58,7 +58,7 @@ export function recordFailure(db: D1Database, env: Env, err: SheetsError, now: n
 
 /** Marks a probe as made at `now`. */
 export function recordProbe(db: D1Database, now: number): D1PreparedStatement {
-  return db.prepare(`${UPSERT} last_probe_at = excluded.last_probe_at`).bind('needs_reconnect', null, null, now, now);
+  return db.prepare(`${UPSERT} last_probe_at = excluded.last_probe_at`).bind('ok', null, null, null, now);
 }
 
 /** True when the last probe (or, before any probe, the failure) is PROBE_EVERY_MS old. */

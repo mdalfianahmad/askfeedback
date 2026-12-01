@@ -5,9 +5,24 @@ import { fail } from '../errors.ts';
 import { validationError } from '../body.ts';
 import { currentSitting, openSitting, sittingToApi } from '../sittings.ts';
 import { clockFrom } from '../clock.ts';
+import { PURGED_PREFIX } from '../sheets/housekeeping.ts';
 import { GOOGLE_ROW_SQL, OLDEST_PENDING_SQL, googleStatus } from '../sheets/state.ts';
 import type { GoogleRow } from '../sheets/state.ts';
 import type { HostRoute } from './types.ts';
+
+interface PurgedFigures {
+  lastAny: number | null;
+  lastVisible: number | null;
+  visible: number;
+}
+
+function purgedFigures(row: { value: string } | undefined): PurgedFigures {
+  if (!row) return { lastAny: null, lastVisible: null, visible: 0 };
+  const v = JSON.parse(row.value) as Partial<PurgedFigures>;
+  return { lastAny: v.lastAny ?? null, lastVisible: v.lastVisible ?? null, visible: v.visible ?? 0 };
+}
+
+const latest = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
 
 const notFound = (c: Context) => fail(c, 404, 'NOT_FOUND', 'That class or event was not found.');
 const AFTER = /^\d{1,15}$/;
@@ -28,7 +43,7 @@ async function liveFeed(c: Context<AppEnv>): Promise<Response> {
   const [open, sitting] = [await openSitting(db, itemId), await currentSitting(db, itemId)];
   const sid = sitting?.id ?? '';
 
-  const [stats, questions, hidden, pending, google, oldest] = await db.batch([
+  const [stats, questions, hidden, pending, google, oldest, purged] = await db.batch([
     db
       .prepare(
         `SELECT COALESCE(SUM(hidden = 0), 0) AS visible, MAX(CASE WHEN hidden = 0 THEN received_at END) AS last_visible,
@@ -51,8 +66,11 @@ async function liveFeed(c: Context<AppEnv>): Promise<Response> {
       .bind(itemId),
     db.prepare(GOOGLE_ROW_SQL),
     db.prepare(OLDEST_PENDING_SQL),
+    // US-089: what the purge removed from this sitting still counts.
+    db.prepare('SELECT value FROM kv WHERE key = ?').bind(`${PURGED_PREFIX}${sid}`),
   ]);
   const stat = stats!.results[0] as { visible: number; last_visible: number | null; last_any: number | null };
+  const gone = purgedFigures(purged!.results[0] as { value: string } | undefined);
   const rows = questions!.results as { submission_id: string; seq: number; payload_json: string; received_at: number }[];
 
   return c.json({
@@ -60,8 +78,8 @@ async function liveFeed(c: Context<AppEnv>): Promise<Response> {
     sitting: sitting ? sittingToApi(sitting) : null,
     // US-028-AC1: class counts visible questions; US-048-AC1: event counts every response (from the
     // sitting counter, which survives the SC-14 purge).
-    count: sitting === null ? 0 : item.kind === 'class' ? stat.visible : sitting.submission_count,
-    lastAt: item.kind === 'class' ? stat.last_visible : stat.last_any,
+    count: sitting === null ? 0 : item.kind === 'class' ? stat.visible + gone.visible : sitting.submission_count,
+    lastAt: item.kind === 'class' ? latest(stat.last_visible, gone.lastVisible) : latest(stat.last_any, gone.lastAny),
     questions: rows.map((r) => ({ id: r.submission_id, seq: r.seq, text: (JSON.parse(r.payload_json) as { text: string }).text, receivedAt: r.received_at })),
     hiddenIds: (hidden!.results as { submission_id: string }[]).map((r) => r.submission_id),
     cursor: rows.length > 0 ? rows[rows.length - 1]!.seq : after,
