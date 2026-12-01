@@ -1,6 +1,8 @@
 // Event builder (B5): form title and description, the question cards, autosave, Start collecting responses.
 import { clipToLimit, textLength } from '@askfeedback/shared';
 import { useEffect, useRef, useState } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
+import { useSession } from '../session/Session.tsx';
 import { ItemHeader } from '../items/ItemHeader.tsx';
 import { useItem } from '../items/useItem.ts';
 import type { SaveStatus } from './autosave.ts';
@@ -40,17 +42,27 @@ export const SAVE_TEXT: Record<SaveStatus, string> = {
 };
 
 export const UNDO_MS = 5000;
+export const STALE_TEXT = "These questions were changed on another computer. Your last change wasn't saved.";
+export const LOCKED_TEXT = 'Questions are locked while responses are being collected. Stop the session to edit them.';
+export const LOCKED_SAVE_TEXT = "Your last change wasn't saved because the session started.";
+export const LEAVE_TEXT = 'Changes not saved yet. Leave anyway?';
 
 export function EventBuilder({ itemId }: { itemId: string }) {
+  const { navigate } = useSession();
   const { item, name, update } = useItem(itemId);
   const form = useFormDraft(itemId, name);
   const draft = form.view?.draft ?? null;
   const status: SaveStatus = form.view?.status ?? 'idle';
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ q: DraftQuestion; index: number } | null>(null);
+  const [leaving, setLeaving] = useState(false);
   const dragging = useRef<string | null>(null);
   const count = draft?.questions.length ?? 0;
   const full = count >= FORM_MAX_QUESTIONS;
+  const stale = status === 'stale';
+  const lockedBySave = status === 'locked';
+  const locked = lockedBySave || item?.status === 'open';
+  const frozen = stale;
 
   // US-041-AC4: the "Question deleted" message lasts 5 seconds.
   useEffect(() => {
@@ -92,7 +104,17 @@ export function EventBuilder({ itemId }: { itemId: string }) {
   };
 
   return (
-    <div className="page builder-page">
+    <div
+      className="page builder-page"
+      onClickCapture={(e) => {
+        // US-045-AC6: the way back asks first while something is not saved.
+        if (form.unsaved && (e.target as Element).closest('a.back-link')) {
+          e.preventDefault();
+          e.stopPropagation();
+          setLeaving(true);
+        }
+      }}
+    >
       <span className="sr-only" data-testid="screen-name">
         Event builder
       </span>
@@ -115,13 +137,38 @@ export function EventBuilder({ itemId }: { itemId: string }) {
             {form.loadError}
           </div>
         ) : null}
-        {draft ? (
+        {stale ? (
+          <div role="alert" className="stale-banner">
+            <span>{STALE_TEXT}</span>
+            <button type="button" className="btn-primary" onClick={() => void form.loadLatest()}>
+              Load latest
+            </button>
+          </div>
+        ) : null}
+        {locked ? (
+          <div role="status" aria-label="Locked" className="locked-banner">
+            {lockedBySave ? <div>{LOCKED_SAVE_TEXT}</div> : null}
+            <div>{LOCKED_TEXT}</div>
+            <a
+              href="#live"
+              className="back-link"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate({ name: 'event', itemId });
+              }}
+            >
+              Go to live count
+            </a>
+          </div>
+        ) : null}
+        {draft && item ? (
           <div className="builder-body">
             <section className="form-head" aria-label="Form">
               <input
                 className="plain form-title"
                 aria-label="Form title"
                 aria-invalid={titleMissing(draft) || undefined}
+                disabled={frozen || locked}
                 value={draft.title}
                 onChange={(e) => form.edit((d) => ({ ...d, title: clipToLimit(e.target.value, TITLE_MAX).text }))}
               />
@@ -130,6 +177,7 @@ export function EventBuilder({ itemId }: { itemId: string }) {
                 className="plain form-description"
                 aria-label="Form description"
                 rows={2}
+                disabled={frozen || locked}
                 value={draft.description}
                 onChange={(e) => form.edit((d) => ({ ...d, description: clipToLimit(e.target.value, DESCRIPTION_MAX).text }))}
               />
@@ -155,6 +203,8 @@ export function EventBuilder({ itemId }: { itemId: string }) {
                     onDelete={() => remove(i)}
                     canDuplicate={!full}
                     limitNote={full ? LIMIT_NOTE : undefined}
+                    frozen={frozen}
+                    readOnly={locked}
                     onMove={(delta) => move(i, i + delta)}
                     canMoveUp={i > 0}
                     canMoveDown={i < count - 1}
@@ -164,16 +214,29 @@ export function EventBuilder({ itemId }: { itemId: string }) {
                   />
                 ))}
               </div>
+              {locked ? null : (
               <div className="q-rail">
-                <button type="button" className="q-add" aria-label="Add question" title={full ? LIMIT_NOTE : 'Add question'} disabled={full} onClick={add}>
+                <button type="button" className="q-add" aria-label="Add question" title={full ? LIMIT_NOTE : 'Add question'} disabled={full || frozen} onClick={add}>
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                     <path d="M12 5v14M5 12h14" />
                   </svg>
                 </button>
                 {full ? <div className="rail-note">{LIMIT_NOTE}</div> : null}
               </div>
+              )}
             </div>
           </div>
+        ) : null}
+        {leaving ? (
+          <ConfirmDialog
+            message={LEAVE_TEXT}
+            confirmLabel="Leave"
+            onConfirm={() => {
+              setLeaving(false);
+              navigate({ name: 'home' });
+            }}
+            onCancel={() => setLeaving(false)}
+          />
         ) : null}
         {undo ? (
           <div role="status" aria-label="Undo delete" className="undo-toast">

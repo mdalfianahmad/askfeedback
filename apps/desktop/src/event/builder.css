@@ -55,3 +55,8 @@ input.q-text { font-size: 18px; padding: 8px 0; }
 .q-handle { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); width: 44px; height: 20px; padding: 0; border: 0; background: transparent; cursor: grab; display: flex; align-items: center; justify-content: center; opacity: .6; }
 .q-handle svg { transform: rotate(90deg); }
 .q-handle:hover, .q-handle:focus-visible { opacity: 1; }
+.stale-banner, .locked-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: 14px 18px; border-radius: 10px; font-size: 15px; line-height: 1.5; }
+.stale-banner { background: #F6E3DF; border: 1px solid #D9A9A0; color: #792619; justify-content: space-between; }
+.locked-banner { background: #FBF8F3; border: 1px solid #DDD0BB; color: #2C2926; }
+.q-readonly { cursor: default; }
+.q-readonly-options { margin: 0; padding-left: 20px; font-size: 15px; color: #645C53; display: flex; flex-direction: column; gap: 4px; }

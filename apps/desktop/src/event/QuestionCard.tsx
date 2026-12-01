@@ -23,11 +23,38 @@ export interface QuestionCardProps {
   onDragStart: () => void;
   onDragEnd: () => void;
   onDropHere: () => void;
+  /** Stale form: nothing can be edited until the latest form is loaded. */
+  frozen?: boolean;
+  /** Locked view (a session is open): summary and options, nothing to click. */
+  readOnly?: boolean;
 }
 
-export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, onDelete, canDuplicate, limitNote, onMove, canMoveUp, canMoveDown, onDragStart, onDragEnd, onDropHere }: QuestionCardProps) {
+export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, onDelete, canDuplicate, limitNote, onMove, canMoveUp, canMoveDown, onDragStart, onDragEnd, onDropHere, frozen = false, readOnly = false }: QuestionCardProps) {
   const empty = q.text.trim() === '';
   const dup = isChoice(q.type) && hasDuplicateOptions(q.options);
+  if (readOnly) {
+    return (
+      <div className="q-card" data-testid="question-card">
+        <div className="q-summary q-readonly">
+          <div className="q-line">
+            {n}. {empty ? <span className="hint-bad">{TEXT_MISSING}</span> : q.text}
+            {q.required ? <span className="q-star"> *</span> : null}
+          </div>
+          <div className="q-type">
+            {TYPE_LABELS[q.type]}
+            {isChoice(q.type) ? ` · ${optionCountLabel(q.options.length)}` : ''}
+          </div>
+          {isChoice(q.type) ? (
+            <ul className="q-readonly-options">
+              {q.options.map((o, i) => (
+                <li key={i}>{o}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className={selected ? 'q-card q-card-selected' : 'q-card'}
@@ -64,6 +91,7 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
               id={`qt-${q.id}`}
               className="plain q-text"
               aria-label="Question text"
+              disabled={frozen}
               value={q.text}
               onChange={(e) => onChange((x) => ({ ...x, text: clipToLimit(e.target.value, QUESTION_MAX).text }))}
             />
@@ -86,6 +114,7 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
                   <input
                     className="plain q-option-text"
                     aria-label="Option text"
+                    disabled={frozen}
                     value={o}
                     onChange={(e) => onChange((x) => ({ ...x, options: x.options.map((y, j) => (j === i ? clipToLimit(e.target.value, OPTION_MAX).text : y)) }))}
                   />
@@ -129,7 +158,7 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
           </div>
         </div>
       ) : (
-        <button type="button" className="q-summary" onClick={onSelect}>
+        <button type="button" className="q-summary" disabled={frozen} onClick={onSelect}>
           <div className="q-line">
             {n}. {empty ? <span className="hint-bad">{TEXT_MISSING}</span> : q.text}
             {q.required ? <span className="q-star"> *</span> : null}

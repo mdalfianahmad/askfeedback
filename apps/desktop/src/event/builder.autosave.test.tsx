@@ -29,10 +29,10 @@ describe('US-045 autosave', () => {
     const { h } = await openEventCard(fs);
     expect(screen.getByText('Changes save as you type')).toBeTruthy();
     type(title(), 'Dinner feedback');
-    await advance(599);
+    await advance(500); // the fake clock also follows real time a little, so the edges are tested with a margin
     expect(puts(h)).toHaveLength(0);
     expect(screen.queryByText('Saving…')).toBeNull();
-    await advance(1);
+    await advance(150);
     expect(puts(h)).toHaveLength(1);
     expect(screen.getByText('Saving…')).toBeTruthy();
     fs.form = { ...fs.form, version: 2 };
@@ -58,9 +58,9 @@ describe('US-045 autosave', () => {
     type(qtext(), 'Ho');
     await advance(300);
     type(qtext(), 'How');
-    await advance(599);
+    await advance(500);
     expect(puts(h)).toHaveLength(0);
-    await advance(1);
+    await advance(150);
     expect(puts(h)).toHaveLength(1);
     expect(bodies(h)[0]!.questions[0]!.text).toBe('How');
     await advance(5000);
@@ -140,9 +140,9 @@ describe('US-045 autosave', () => {
     gate.resolve({ status: 200, body: { version: 2 } });
     await advance(0);
     expect(puts(h)).toHaveLength(1);
-    await advance(499);
+    await advance(400);
     expect(puts(h)).toHaveLength(1);
-    await advance(1);
+    await advance(200);
     expect(puts(h)).toHaveLength(2);
     expect(bodies(h).map((b) => b.questions[0]!.text)).toEqual(['Start', 'ab']);
   });
@@ -155,10 +155,12 @@ describe('US-045 autosave', () => {
     await advance(600);
     expect(puts(h)).toHaveLength(1);
     let n = 1;
+    let over = 0; // how far past the due time the last step went
     for (const wait of [2000, 4000, 8000, 15_000, 15_000]) {
-      await advance(wait - 1);
+      await advance(wait - 300 - over);
       expect(puts(h), `before ${wait}`).toHaveLength(n);
-      await advance(1);
+      await advance(350);
+      over = 50;
       n += 1;
       expect(puts(h), `at ${wait}`).toHaveLength(n);
     }

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useSession } from '../session/Session.tsx';
 import { Autosaver, type AutosaveView } from './autosave.ts';
-import { getEventForm, putForm } from './formApi.ts';
+import { asForm, getEventForm, putForm } from './formApi.ts';
 import { toBody, titleMissing, toDraft, type Draft } from './formModel.ts';
 
 export interface FormDraft {
@@ -11,6 +11,12 @@ export interface FormDraft {
   loadError: string | null;
   view: AutosaveView<Draft> | null;
   edit(fn: (d: Draft) => Draft): void;
+  /** True while something is not on the server. */
+  unsaved: boolean;
+  /** Saves what is pending; true when the server holds the draft. */
+  flush(): Promise<boolean>;
+  /** FORM_STALE: take the server's form (from the answer, or read it again). */
+  loadLatest(): Promise<void>;
 }
 
 export function useFormDraft(itemId: string, itemName: string | null): FormDraft {
@@ -56,6 +62,13 @@ export function useFormDraft(itemId: string, itemName: string | null): FormDraft
     loaded: saver !== null,
     loadError,
     view,
+    unsaved: saver?.unsaved ?? false,
+    flush: async () => (saver ? saver.flush() : true),
+    async loadLatest() {
+      if (!saver) return;
+      const form = asForm(saver.get().latest) ?? (await getEventForm(api, itemId));
+      saver.reset(toDraft(form, nameRef.current ?? ''), form.version);
+    },
     edit(fn) {
       if (!saver) return;
       const current = saver.get().draft;
