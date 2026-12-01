@@ -278,6 +278,27 @@ describe('US-014 item names are validated', () => {
     expect((await create('event', 'Deleted Picnic')).status).toBe(201);
   });
 
+  it('US-014-AC2: two creates racing with names that differ only in non-ASCII case leave one item', async () => {
+    let arrived = 0;
+    let release!: () => void;
+    const both = new Promise<void>((r) => {
+      release = r;
+    });
+    const afterKeyCheck = async () => {
+      arrived += 1;
+      if (arrived === 2) release();
+      await both;
+    };
+    const [a, b] = await Promise.all([
+      api({ hooks: { afterKeyCheck } }).post('/api/items', { kind: 'class', name: 'Ünterricht' }),
+      api({ hooks: { afterKeyCheck } }).post('/api/items', { kind: 'class', name: 'üNTERRICHT' }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    const rows = await db.prepare(`SELECT COUNT(*) AS n FROM items WHERE name IN ('Ünterricht', 'üNTERRICHT')`).first<{ n: number }>();
+    expect(rows!.n).toBe(1);
+    expect(await db.prepare(`SELECT COUNT(*) AS n FROM sheet_jobs`).first<{ n: number }>()).toEqual({ n: 1 });
+  });
+
   it('US-014-AC2: case is ignored beyond ASCII', async () => {
     expect((await create('class', 'École du soir')).status).toBe(201);
     expect((await create('class', 'ÉCOLE DU SOIR')).status).toBe(409);
