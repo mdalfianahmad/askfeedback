@@ -144,3 +144,18 @@ describe('S9 carried item: HTML5 drag on Windows', () => {
     expect(main?.dragDropEnabled).toBe(false);
   });
 });
+
+describe('Target-environment contract for the updater (TESTING.md section 5)', () => {
+  it('US-082-AC1: the updater needs no webview API: no JS plugin package, the UI reaches it only through invoke, and the CSP does not open GitHub', () => {
+    for (const p of [join(repo, 'package.json'), join(DESKTOP, 'package.json')]) {
+      const pkg = json(p);
+      expect(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }), p).not.toContain('@tauri-apps/plugin-updater');
+    }
+    const native = read(join(DESKTOP, 'src/update/native.ts'));
+    expect(native).toMatch(/invoke<[^>]*>\('plugin:updater\|check'/);
+    expect(native).toMatch(/invoke<void>\('plugin:updater\|download_and_install'/);
+    expect(native).not.toMatch(/\bfetch\(|XMLHttpRequest|crypto\.subtle/);
+    // Downloads and signature checks happen in Rust, so connect-src keeps only IPC and the relay.
+    expect(conf().app.security.csp['connect-src']).not.toMatch(/github/);
+  });
+});
