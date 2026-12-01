@@ -210,6 +210,7 @@ test.describe('US-055 send failed, text kept (B16)', () => {
       await onSubmit(page, CLASS_CODE, (route) => route.fulfill(json(status, errorBody('INTERNAL', 'boom'))));
       await openAndSend(page, TEXT);
       await expect(page.getByText('Not sent.')).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveText('Not sent. No connection. Your question is still here. Tap Send again when you are back online.');
       await expect(page.getByText(`Error: server returned ${status}`)).toBeVisible();
       await expect(box(page)).toHaveValue(TEXT);
       await expect(sendBtn(page, 'Send again')).toBeVisible();

@@ -191,6 +191,7 @@ test.describe('US-060 submit failed, answers kept (B18)', () => {
       await fill(page);
       await submitBtn(page).click();
       await expect(page.getByText('Not submitted.')).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveText('Not submitted. No connection. Your answers are still here. Tap Submit again when you are back online.');
       await expect(page.getByText(`Error: server returned ${status}`)).toBeVisible();
       await expectFilled(page);
       await expect(submitBtn(page, 'Submit again')).toBeVisible();
@@ -211,11 +212,12 @@ test.describe('US-060 submit failed, answers kept (B18)', () => {
 test.describe('US-061 form changed since loaded', () => {
   test('US-061-AC2: FORM_CHANGED shows the message and "Load new version"; loading keeps answers with the same ID and type and clears the rest', async ({ page }) => {
     await mockItem(page, EVENT_CODE, 200, eventBody());
-    await onSubmit(page, EVENT_CODE, (route) => route.fulfill(json(409, errorBody('FORM_CHANGED', 'This form was updated. Load the new version to continue.'))));
+    await onSubmit(page, EVENT_CODE, (route) => route.fulfill(json(409, errorBody('FORM_CHANGED', 'Relay wording that the phone must not show.'))));
     await page.goto(`/f/${EVENT_CODE}`);
     await fill(page);
     await submitBtn(page).click();
     await expect(page.getByText('This form was updated. Load the new version to continue.')).toBeVisible();
+    await expect(page.getByText('Relay wording that the phone must not show.')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Load new version' })).toBeVisible();
     await expectFilled(page);
     const next = [
