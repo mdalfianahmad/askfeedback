@@ -37,7 +37,7 @@ export function QrWindowView({ kind, name, url, onFullscreen, failedTried }: QrW
         {failedTried ? (
           <div className="qr-win-failed" role="alert">
             <p>{FAILED}</p>
-            <p>{triedText(failedTried)}</p>
+            {failedTried.length > 0 && <p>{triedText(failedTried)}</p>}
           </div>
         ) : (
           <div className="qr-win-hint">{WINDOW_HINT}</div>
