@@ -37,6 +37,8 @@ export interface TestHooks {
   codeGen?: () => string;
   /** Called before each statement of a multi-statement batch; return true to inject a failing statement there. */
   batchFault?: (index: number) => boolean;
+  /** Awaited after the key check passes, before the handler runs (forces rotation races). */
+  afterKeyCheck?: () => Promise<void>;
 }
 
 export interface CallOptions {
@@ -121,6 +123,25 @@ export async function expectDenied(res: Response): Promise<{ error: { code: stri
   expect(typeof body.error!.code).toBe('string');
   expect(typeof body.error!.message).toBe('string');
   return body as { error: { code: string; message: string } };
+}
+
+/** Setup only: empty the named tables (beforeEach), so each test arranges its own state. */
+export async function resetTables(db: D1Database, tables: string[]): Promise<void> {
+  await db.batch(tables.map((t) => db.prepare(`DELETE FROM ${t}`)));
+}
+
+/** sha256 hex, recomputed independently of the relay's helper. */
+export async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Every value in every SC-15 table, as text, for "stored nowhere" checks. */
+export async function allStoredText(db: D1Database): Promise<string> {
+  const tables = ['workspace', 'items', 'form_questions', 'sittings', 'submissions', 'sheet_jobs', 'rate_counters', 'google_state', 'kv', 'fake_sheets'];
+  const parts: string[] = [];
+  for (const t of tables) parts.push(JSON.stringify((await db.prepare(`SELECT * FROM ${t}`).all()).results));
+  return parts.join('\n');
 }
 
 /** One fixed query's rows, for before/after non-effect comparisons. */
