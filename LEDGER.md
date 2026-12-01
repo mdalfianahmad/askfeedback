@@ -27,3 +27,4 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 - US-077-AC2 (Start/Stop part), US-078-AC1/AC2 (live-feed Google state), US-086-AC2/AC3 (builder, live): S8 and S9 finish them; S7 shipped `useConnectivity().needsServer`, `reportGoogle` and `ItemHeader` for them.
 
 ## Accepted in writing (will not be closed)
+- S5 (owner-accepted): the phone screens and the US-064, US-085 and US-092 code landed before their tests; their tests were shown failing by deliberate mutations instead of a prior red run.

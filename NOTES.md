@@ -256,3 +256,9 @@ Entry format:
   - US-064-AC8 (manual): open `/c/<class code>` and `/f/<event code>` on the oldest iPhone (iOS 15.0–15.3 if one exists: `:focus-visible` and `overflow-wrap:anywhere` degrade there) and the oldest Android, run a full send and a full submit, note OS and browser versions in MANUAL-CHECKS.md.
   - Look at all states once on a real phone: fonts, the maroon bar, radio and checkbox marks, the brick counter, keyboard behaviour on the question box (iOS must not zoom: font is 17 px), real IME typing past 300 characters.
 - Watch out: `npm run test:e2e:audience` needs the `wrangler dev` port 8787 free. Real-relay tests send to the seeded class and event (rate limit: 60 per minute per address per item).
+- S05 deviations (owner-accepted, no change):
+  - US-058-AC2: "revisiting the same code during the same sitting" is read as: this device already sent a response for that code and sitting (localStorage `af.done.<CODE>` = sitting id).
+  - Fallback text "This can't be sent. Check your answers and try again." (event) and "…what you typed…" (class) when the shared schema or `checkAnswers` refuses a body the phone built; the body is never sent.
+  - A 429 on the item lookup shows B15 ("Error: server returned 429"), like any other failed lookup.
+  - Reload after "Send another response" shows the thank-you page again until a new response is sent (the memory stays until overwritten).
+  - 5xx on submit shows the boards' B16/B18 body text ("No connection. … still here …") plus the technical line "Error: server returned <status>".
