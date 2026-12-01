@@ -88,15 +88,16 @@ describe('US-077 relay unreachable', () => {
   it('US-077-AC4: retries happen after 2, 4, 8, 15 and 15 seconds', async () => {
     const { h, state } = await homeThenDown();
     down(state);
-    await act(() => vi.advanceTimersByTimeAsync(10_050));
-    const base = itemCalls(h);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    const base = itemCalls(h); // the poll at t=10 s has just failed
     let t = 0;
     for (const wait of [2_000, 4_000, 8_000, 15_000, 15_000]) {
       await act(() => vi.advanceTimersByTimeAsync(wait - 100));
-      expect(itemCalls(h), `just before ${wait} ms`).toBe(base + (t === 0 ? 1 : t));
+      expect(itemCalls(h), `just before ${wait} ms`).toBe(base + t);
       await act(() => vi.advanceTimersByTimeAsync(100));
       t += 1;
       expect(itemCalls(h), `at ${wait} ms`).toBe(base + t);
+      await act(() => vi.advanceTimersByTimeAsync(0));
     }
   });
 });
