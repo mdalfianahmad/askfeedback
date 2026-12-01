@@ -45,6 +45,14 @@ pub fn app_quit<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State
     app.exit(0);
 }
 
+/// `app_restart()`: start the version the updater just installed (US-082-AC2). Called only after the host pressed
+/// Restart now, which is disabled while a live screen or a QR window is open, so the quit question is skipped.
+#[tauri::command]
+pub fn app_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, QuitState>) {
+    state.confirmed.store(true, Ordering::SeqCst);
+    app.restart();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

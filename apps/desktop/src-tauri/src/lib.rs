@@ -31,6 +31,8 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         // US-031: opens spreadsheet links; its capability is scoped to https://docs.google.com/spreadsheets/*.
         .plugin(tauri_plugin_opener::init())
+        // US-082: update checks and installs; the JS side decides when (never without a click).
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             if let Some(main) = app.get_webview_window("main") {
                 windows::restore_main(&main);
@@ -59,6 +61,7 @@ pub fn run() {
             keepawake::keepawake_set,
             quit::open_session_set,
             quit::app_quit,
+            quit::app_restart,
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {

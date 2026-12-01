@@ -17,6 +17,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | S8 | s08-class-host | (this PR) | 238/387 automated criteria covered, 149 uncovered; 0/22 manual checks recorded | US-077-AC2, US-078-AC1/AC2, US-086-AC2/AC3, US-037-AC3: event builder and event live screens (S9) reuse the S8 components; US-033-AC4 "closes when the app quits" owner check |
 | S9 | s09-event | (this PR) | 374/387 automated criteria covered, 13 uncovered; 0/22 manual checks recorded | US-042-AC2 PARTIAL (drag by mouse) (synthetic DOM events only; `dragDropEnabled` for Windows is the owner's); US-045/046 owner check on two laptops |
 | Fix | fix-e2e-relay-crash | (this PR) | 335/387 automated criteria covered, 52 uncovered; 0/22 manual checks recorded | none |
+| S10 | s10-release | (this PR) | 387/387 automated criteria covered; 0/22 manual checks recorded | US-080-AC4/AC5, US-081-AC2, US-082-AC7/AC8, US-083-AC2, US-084-AC4, US-093-AC5 manual (owner, volunteer); first Release run unverified (tauri-action `--config`, one draft) |
 
 ## Open items
 
@@ -35,6 +36,12 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 - S9: question IDs are minted on the desktop; the relay keeps IDs it already holds and gives every other one a new ID on each save, so a question added in this visit gets a fresh server ID on every autosave until the form is read again (no effect on a sitting: Start snapshots the IDs held at that moment). Whoever next touches `PUT /form` may keep client IDs for new questions.
 
 - S8 `class.spec.ts` US-032-AC2 focus-ring check failed once on chromium in S9's full run — watch for flakiness.
+
+- S10: S9's `dragDropEnabled` item: set to false on the main window in `tauri.conf.json` (config test in `tests/config/release-config.test.ts`). The real-mouse drag check on Mac and Windows stays with the owner (US-042-AC2 PARTIAL).
+- S10: S0 item (direct `tauri build` ships localhost in the CSP): CLOSED for releases — `release.yml` writes the overlay and passes `--config src-tauri/gen/tauri.csp.json` (workflow test).
+- S10: S6 item (`RELAY_URL` falls back to localhost): PARTIAL — the Release workflow refuses to build without a non-local https `VITE_RELAY_URL` (guard executed in a test); the app-side fallback in `apps/desktop/src/session/Session.tsx` is unchanged (outside S10's file scope) and still applies to Test builds and dev.
+- S10: S1 item (`cargo test -p askfeedback-desktop` in ci.yml, needs webkit2gtk on the runner): OPEN — S10 may only change ci.yml's coverage step.
+- S10 manual: US-080-AC4/AC5, US-081-AC2, US-082-AC7/AC8, US-083-AC2, US-084-AC4, US-093-AC5. Every OS-screen line in INSTALL.md is marked (unverified) until checked. The first Release run also proves tauri-action takes `--config` from `args` and that the Windows job adds to the macOS draft rather than making a second one.
 
 ## Accepted in writing (will not be closed)
 - S5 (owner-accepted): the phone screens and the US-064, US-085 and US-092 code landed before their tests; their tests were shown failing by deliberate mutations instead of a prior red run.

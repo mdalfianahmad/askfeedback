@@ -1,4 +1,4 @@
-// Settings › Workspace (US-007, US-008, US-010). Status (S7) and App (S10) are labelled empty sections.
+// Settings › Workspace (US-007, US-008, US-010), Status (US-078-AC4) and App (US-082-AC5).
 import { formatKey, maskKey } from '@askfeedback/shared';
 import { useState } from 'react';
 import { usePoller } from '../api/usePoller.ts';
@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { NEEDS_CONNECTION } from '../banners/copy.ts';
 import { useCopied } from '../components/useCopied.ts';
 import { StatusSection } from '../settings/StatusSection.tsx';
+import { AppSection } from '../settings/app-section.tsx';
 import { COPY } from '../copy.ts';
 import { rotateKey } from '../session/rotate.ts';
 import { errorText, useSession, type Notice } from '../session/Session.tsx';
@@ -139,11 +140,7 @@ export function Settings() {
 
         <StatusSection status={status} />
 
-        <section className="card" aria-labelledby="app-h">
-          <h2 id="app-h" className="section-title">
-            App
-          </h2>
-        </section>
+        <AppSection />
       </div>
 
       {dialog === 'rotate' ? <ConfirmDialog message={COPY.rotateConfirm} confirmLabel="Rotate key" onConfirm={doRotate} onCancel={() => setDialog(null)} /> : null}

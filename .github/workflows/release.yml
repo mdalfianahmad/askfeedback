@@ -1,0 +1,154 @@
+name: Release
+
+# Manual only (US-093-AC4). The owner starts it from the Actions tab with the version in
+# apps/desktop/package.json. tauri-action builds a universal macOS app (ad-hoc signed) and a
+# per-user Windows NSIS installer, signs the updater bundles with TAURI_SIGNING_PRIVATE_KEY and
+# uploads them, their .sig files and latest.json to a DRAFT release tagged v<version>. GitHub
+# creates the tag when the owner publishes the draft; the updater only sees published releases.
+# The display diagnostics screen is never compiled in here (US-093-AC6).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release. Must equal "version" in apps/desktop/package.json (for example 0.1.0).
+        required: true
+        type: string
+
+# One release at a time; a running release is never cancelled halfway through its uploads.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  # Repository variable (Settings › Secrets and variables › Actions › Variables). Required: the
+  # check job refuses to build without an https URL, so a release never talks to localhost.
+  VITE_RELAY_URL: ${{ vars.VITE_RELAY_URL }}
+
+jobs:
+  check:
+    name: Check version and relay URL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the version input matches apps/desktop/package.json
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          PKG=$(node -p "require('./apps/desktop/package.json').version")
+          if ! printf '%s' "$PKG" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "::error::apps/desktop/package.json version \"$PKG\" is not plain MAJOR.MINOR.PATCH."
+            exit 1
+          fi
+          if [ "${INPUT_VERSION:-}" != "$PKG" ]; then
+            echo "::error::Version input \"${INPUT_VERSION:-}\" does not match apps/desktop/package.json (\"$PKG\"). Bump the version in a PR first."
+            exit 1
+          fi
+          echo "Releasing v$PKG"
+      - name: Require an https relay URL (VITE_RELAY_URL)
+        run: |
+          set -euo pipefail
+          URL="${VITE_RELAY_URL:-}"
+          case "$URL" in
+            https://localhost*|https://127.*|https://\[::1\]*)
+              echo "::error::VITE_RELAY_URL points at this computer ($URL). Set the repository variable to the relay's public https URL."
+              exit 1 ;;
+            https://?*) echo "Relay: $URL" ;;
+            *)
+              echo "::error::VITE_RELAY_URL is missing or not https (\"$URL\"). Set the repository variable to the relay's public https URL before releasing."
+              exit 1 ;;
+          esac
+
+  macos:
+    name: macOS universal (ad-hoc signed)
+    needs: check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: release-macos-${{ hashFiles('Cargo.lock') }}
+      - run: npm ci
+      # Same overlay as `npm run tauri:build`: the CSP's connect-src gets the real relay origin.
+      - name: Write the CSP overlay for the relay URL
+        working-directory: apps/desktop
+        run: node csp.mjs --write-overlay
+      - name: Build, sign the updater bundle and upload to the draft release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # "-" asks Tauri for an ad-hoc signature (no Apple certificate).
+          APPLE_SIGNING_IDENTITY: '-'
+        with:
+          projectPath: apps/desktop
+          tauriScript: npx tauri
+          args: --target universal-apple-darwin --bundles app,dmg --config src-tauri/gen/tauri.csp.json
+          tagName: v__VERSION__
+          releaseName: Ask & Feedback v__VERSION__
+          releaseBody: See INSTALL.md for install, update and uninstall steps.
+          releaseDraft: true
+          prerelease: false
+          includeUpdaterJson: true
+      - name: Check the ad-hoc signature (codesign -dv)
+        run: |
+          set -euo pipefail
+          APP="target/universal-apple-darwin/release/bundle/macos/Ask & Feedback.app"
+          codesign -dv "$APP" 2>&1 | tee codesign.txt
+          grep -q 'Signature=adhoc' codesign.txt
+
+  # After macOS, so both jobs add to the same draft and the same latest.json.
+  windows:
+    name: Windows (NSIS, per user)
+    needs: [check, macos]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: release-windows-${{ hashFiles('Cargo.lock') }}
+      - run: npm ci
+      - name: Write the CSP overlay for the relay URL
+        working-directory: apps/desktop
+        run: node csp.mjs --write-overlay
+      - name: Build, sign the updater bundle and upload to the draft release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: npx tauri
+          args: --bundles nsis --config src-tauri/gen/tauri.csp.json
+          tagName: v__VERSION__
+          releaseName: Ask & Feedback v__VERSION__
+          releaseBody: See INSTALL.md for install, update and uninstall steps.
+          releaseDraft: true
+          prerelease: false
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true

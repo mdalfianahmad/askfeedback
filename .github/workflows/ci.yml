@@ -128,3 +128,8 @@ jobs:
       - name: Coverage checksum report
         run: npm run coverage
         continue-on-error: true
+      # S10: the release view also needs every [manual] check recorded with a PASS and a date in
+      # MANUAL-CHECKS.md. Printed for the owner before a release; still never blocks a PR.
+      - name: Release readiness report (--release)
+        run: npm run coverage -- --release
+        continue-on-error: true

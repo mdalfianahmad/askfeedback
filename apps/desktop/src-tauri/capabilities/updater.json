@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "updater",
+  "description": "Main window only: check for an update (at launch, every 6 hours, Settings › App) and download-and-install it after the host presses Restart now (US-082). QR windows get no updater access.",
+  "windows": ["main"],
+  "permissions": ["updater:allow-check", "updater:allow-download-and-install"]
+}
