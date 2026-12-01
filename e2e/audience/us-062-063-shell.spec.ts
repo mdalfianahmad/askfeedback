@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CLASS_CODE, CLASS_NAME, EVENT_CODE, bar, classBody, eventBody, mockItem, pauseClock } from './helpers.ts';
+import { CLASS_CODE, CLASS_NAME, EVENT_CODE, bar, eventBody, mockItem, pauseClock } from './helpers.ts';
 
 const HOST = 'localhost:8787';
 

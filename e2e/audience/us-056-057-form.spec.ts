@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BRICK, EVENT_CODE, EVENT_NAME, FORM_QUESTIONS, MUTED, SITTING, bar, created, draftOf, eventBody, mockItem, onSubmit, rgb } from './helpers.ts';
+import { BRICK, EVENT_CODE, EVENT_NAME, FORM_QUESTIONS, MUTED, SITTING, bar, created, eventBody, mockItem, onSubmit, rgb } from './helpers.ts';
 
 const submitBtn = (page: Page, name = 'Submit') => page.getByRole('button', { name });
 const paragraph = (page: Page) => page.getByLabel('What did you enjoy most about the evening?');
-const changes = (page: Page) => page.getByLabel('Anything we should change next time?');
 const nameField = (page: Page) => page.getByLabel('Your name (optional)');
 const hear = (page: Page, option: string) => page.getByRole('radio', { name: option });
 
