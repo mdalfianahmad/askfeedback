@@ -6,7 +6,7 @@ import { KEY_NORMALISED, TEST_NOW, eventQuestions, homeItems } from '../../../fi
 import { homeFixture, workspaceFixture } from '../../../fixtures/seed.ts';
 import type { SeedFixture } from '../../../fixtures/seed.ts';
 import { ensureTabHeader } from '../src/jobs.ts';
-import { fixedClock, host, json, resetTables, seedAsOwner, snapshot } from './helpers.ts';
+import { fixedClock, host, json, phone, resetTables, seedAsOwner, snapshot } from './helpers.ts';
 import type { CallOptions } from './helpers.ts';
 
 const db = env.DB;
@@ -378,5 +378,28 @@ describe('US-025 each sitting gets a dated tab name', () => {
     await stop(ECONOMICS.id, at('2026-12-01T16:10:00Z'));
     const next = (await json<{ sitting: Sitting }>(await start(ECONOMICS.id, at('2026-12-01T16:30:00Z')))).sitting;
     expect(next.tabTitle).toBe('2 Dec 2026');
+  });
+});
+
+describe('US-009 rotation', () => {
+  it('US-009-AC3: open sittings are unaffected by a key rotation', async () => {
+    const NEW_KEY = 'M3R4T7X9K2P5W8Q1';
+    const before = await snapshot(db, SITTINGS);
+    const rotated = await api().post('/api/workspace/rotate', { newKey: NEW_KEY });
+    expect(rotated.status).toBe(200);
+    expect(await snapshot(db, SITTINGS)).toEqual(before);
+    // The old key no longer works; the sitting is still open for phones and for the new key.
+    expect((await api().get(`/api/items/${CONTRACTS.id}/live`)).status).toBe(401);
+    const submitted = await phone('MN4K7Q').post('/api/public/items/MN4K7Q/submissions', {
+      submissionId: 'f'.repeat(32),
+      sittingId: CONTRACTS_OPEN_SITTING,
+      text: 'Still open after the rotation?',
+    });
+    expect(submitted.status).toBe(201);
+    const live = await host(NEW_KEY).get(`/api/items/${CONTRACTS.id}/live`);
+    expect(live.status).toBe(200);
+    expect(await json(live)).toMatchObject({ open: true, sitting: { id: CONTRACTS_OPEN_SITTING, stoppedAt: null } });
+    // Restore the fixture key for the other tests in this file.
+    await host(NEW_KEY).post('/api/workspace/rotate', { newKey: KEY_NORMALISED });
   });
 });
