@@ -1,20 +1,293 @@
-// The flush engine: per item, jobs in order (create, rename, ensure tab) then rows (US-065..US-072).
+// The flush engine: per item, jobs in order (create spreadsheet, rename, ensure tab), then rows of
+// each sitting at their fixed row numbers (US-065..US-072). Every Google call goes through the
+// SC-12 driver; every failure is a SheetsError and leaves the work queued.
+import type { FormQuestionData, ItemKind } from '@askfeedback/shared';
+import { sheetHeader } from '@askfeedback/shared';
+import { clockFrom } from '../clock.ts';
 import type { Env } from '../env.ts';
+import { snapshotQuestions } from '../sittings.ts';
+import { SheetsError } from './driver.ts';
+import type { SheetsDriver, TabRef } from './driver.ts';
+import { rowValues } from './rows.ts';
+import { driverFor } from './select.ts';
 
-const TODO = (): never => {
-  throw new Error('not implemented');
-};
+/** US-069-AC3: rows per writeRows call. */
+export const BATCH_ROWS = 200;
+/** kv key of the cached Drive folder id (US-065-AC2). */
+export const FOLDER_KEY = 'drive.folder_id';
+const DEFAULT_FOLDER = 'Ask & Feedback';
+
+/** US-069-AC4: min(15 s × 2^(attempts − 1), 30 min), for the attempt count after the failure. */
+export function backoffMs(attempts: number): number {
+  return Math.min(15_000 * 2 ** Math.max(0, attempts - 1), 30 * 60_000);
+}
+/** The same rule in SQL, on the attempt count before the failure. */
+const BACKOFF_SQL = 'MIN(15000 * (1 << MIN(attempts, 20)), 1800000)';
 
 export interface FlushOptions {
   /** Wait briefly before writing so submissions arriving together share one writeRows (US-069-AC3). */
   coalesce?: boolean;
 }
 
-export function flushItem(_env: Env, _itemId: string, _opts: FlushOptions = {}): Promise<void> {
-  return TODO();
+interface ItemRow {
+  id: string;
+  kind: ItemKind;
+  name: string;
+  spreadsheet_id: string | null;
+  spreadsheet_state: 'pending' | 'ready' | 'missing';
+}
+
+interface JobRow {
+  id: string;
+  kind: 'create_spreadsheet' | 'rename_spreadsheet' | 'ensure_tab';
+  sitting_id: string | null;
+  next_attempt_at: number | null;
+}
+
+interface SittingRow {
+  id: string;
+  tab_title: string;
+  sheet_id: number | null;
+  name_snapshot: string;
+  questions_snapshot_json: string | null;
+}
+
+interface SubmissionRow {
+  seq: number;
+  row_number: number;
+  received_at: number;
+  payload_json: string;
+}
+
+/** What a step tells the item loop: carry on, or stop this item for now. */
+type Step = 'next' | 'stop';
+
+class ItemFlush {
+  readonly db: D1Database;
+  /** Set once this flush has applied the current name; later rename jobs are already covered. */
+  private named = false;
+
+  constructor(
+    readonly env: Env,
+    readonly driver: SheetsDriver,
+    readonly now: number,
+  ) {
+    this.db = env.DB;
+  }
+
+  async run(itemId: string): Promise<void> {
+    const item = await this.db
+      .prepare('SELECT id, kind, name, spreadsheet_id, spreadsheet_state FROM items WHERE id = ?')
+      .bind(itemId)
+      .first<ItemRow>();
+    if (!item || item.spreadsheet_state === 'missing') return;
+    if ((await this.jobs(item)) === 'stop') return;
+    await this.rows(item);
+  }
+
+  // ---- jobs ----
+
+  private async jobs(item: ItemRow): Promise<Step> {
+    const jobs = (
+      await this.db
+        .prepare(
+          `SELECT id, kind, sitting_id, next_attempt_at FROM sheet_jobs WHERE item_id = ? AND status = 'pending'
+           ORDER BY CASE kind WHEN 'create_spreadsheet' THEN 0 WHEN 'rename_spreadsheet' THEN 1 ELSE 2 END, created_at, id`,
+        )
+        .bind(item.id)
+        .all<JobRow>()
+    ).results;
+    for (const job of jobs) {
+      // Order matters: a job still backing off holds the ones after it.
+      if (job.next_attempt_at !== null && job.next_attempt_at > this.now) return 'stop';
+      let step: Step;
+      try {
+        step = await this.job(item, job);
+      } catch (err) {
+        if (!(err instanceof SheetsError)) throw err;
+        await this.jobFailed(job, err);
+        return 'stop';
+      }
+      if (step === 'stop') return 'stop';
+    }
+    return 'next';
+  }
+
+  private done(jobId: string): D1PreparedStatement {
+    return this.db.prepare(`UPDATE sheet_jobs SET status = 'done', last_error = NULL WHERE id = ?`).bind(jobId);
+  }
+
+  private async job(item: ItemRow, job: JobRow): Promise<Step> {
+    if (job.kind === 'create_spreadsheet') {
+      // US-065-AC4: never a second spreadsheet.
+      if (item.spreadsheet_id) {
+        await this.done(job.id).run();
+        return 'next';
+      }
+      const folderId = await this.folder();
+      // US-072-AC2: creation uses the item's current name.
+      const current = await this.db.prepare('SELECT name FROM items WHERE id = ?').bind(item.id).first<{ name: string }>();
+      const made = await this.driver.createSpreadsheet(current?.name ?? item.name, folderId);
+      await this.db.batch([
+        this.db
+          .prepare(`UPDATE items SET spreadsheet_id = ?, spreadsheet_url = ?, spreadsheet_state = 'ready' WHERE id = ?`)
+          .bind(made.spreadsheetId, made.url, item.id),
+        this.done(job.id),
+        this.renamesCovered(item.id),
+      ]);
+      this.named = true;
+      item.spreadsheet_id = made.spreadsheetId;
+      item.spreadsheet_state = 'ready';
+      await this.succeeded();
+      return 'next';
+    }
+
+    if (job.kind === 'rename_spreadsheet') {
+      // US-072-AC2: nothing to rename yet (creation will use the current name), or this flush
+      // already applied the current name.
+      if (!item.spreadsheet_id || this.named) {
+        await this.done(job.id).run();
+        return 'next';
+      }
+      const current = await this.db.prepare('SELECT name FROM items WHERE id = ?').bind(item.id).first<{ name: string }>();
+      await this.driver.renameSpreadsheet(item.spreadsheet_id, current!.name);
+      await this.db.batch([this.done(job.id), this.renamesCovered(item.id)]);
+      this.named = true;
+      await this.succeeded();
+      return 'next';
+    }
+
+    // ensure_tab. US-066-AC2: wait for the spreadsheet, without counting an attempt.
+    if (!item.spreadsheet_id) return 'stop';
+    const sitting = await this.sitting(job.sitting_id ?? '');
+    if (!sitting || sitting.sheet_id !== null) {
+      // US-066-AC3: the tab exists already.
+      await this.done(job.id).run();
+      return 'next';
+    }
+    const tab = await this.driver.ensureTab(item.spreadsheet_id, sitting.tab_title, header(item.kind, sitting));
+    await this.db.batch([this.db.prepare('UPDATE sittings SET sheet_id = ?, tab_title = ? WHERE id = ?').bind(tab.sheetId, tab.title, sitting.id), this.done(job.id)]);
+    await this.succeeded();
+    return 'next';
+  }
+
+  /** The current name covers every rename queued so far. */
+  private renamesCovered(itemId: string): D1PreparedStatement {
+    return this.db
+      .prepare(`UPDATE sheet_jobs SET status = 'done', last_error = NULL WHERE item_id = ? AND kind = 'rename_spreadsheet' AND status = 'pending' AND created_at <= ?`)
+      .bind(itemId, this.now);
+  }
+
+  private async folder(): Promise<string> {
+    const cached = await this.db.prepare('SELECT value FROM kv WHERE key = ?').bind(FOLDER_KEY).first<{ value: string }>();
+    if (cached) return cached.value;
+    const { folderId } = await this.driver.ensureFolder(this.env.DRIVE_FOLDER_NAME || DEFAULT_FOLDER);
+    await this.db
+      .prepare('INSERT INTO kv (key, value, expires_at) VALUES (?, ?, NULL) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+      .bind(FOLDER_KEY, folderId)
+      .run();
+    return folderId;
+  }
+
+  private async jobFailed(job: JobRow, err: SheetsError): Promise<void> {
+    await this.db
+      .prepare(`UPDATE sheet_jobs SET attempts = attempts + 1, next_attempt_at = ? + ${BACKOFF_SQL}, last_error = ? WHERE id = ?`)
+      .bind(this.now, err.message, job.id)
+      .run();
+  }
+
+  // ---- rows ----
+
+  private sitting(id: string): Promise<SittingRow | null> {
+    return this.db
+      .prepare('SELECT id, tab_title, sheet_id, name_snapshot, questions_snapshot_json FROM sittings WHERE id = ?')
+      .bind(id)
+      .first<SittingRow>();
+  }
+
+  private async rows(item: ItemRow): Promise<void> {
+    if (!item.spreadsheet_id) return;
+    // Sittings with pending rows, oldest first. A sitting whose rows are backing off waits whole.
+    const sittings = (
+      await this.db
+        .prepare(
+          `SELECT s.id, s.tab_title, s.sheet_id, s.name_snapshot, s.questions_snapshot_json FROM sittings s
+           WHERE s.item_id = ? AND s.sheet_id IS NOT NULL
+             AND EXISTS (SELECT 1 FROM submissions u WHERE u.sitting_id = s.id AND u.sheet_status = 'pending')
+             AND NOT EXISTS (SELECT 1 FROM submissions u WHERE u.sitting_id = s.id AND u.sheet_status = 'pending' AND u.next_attempt_at > ?)
+           ORDER BY s.started_at, s.id`,
+        )
+        .bind(item.id, this.now)
+        .all<SittingRow>()
+    ).results;
+    for (const sitting of sittings) {
+      if ((await this.writeSitting(item, sitting)) === 'stop') return;
+    }
+  }
+
+  private async writeSitting(item: ItemRow, sitting: SittingRow): Promise<Step> {
+    const subs = (
+      await this.db
+        .prepare(`SELECT seq, row_number, received_at, payload_json FROM submissions WHERE sitting_id = ? AND sheet_status = 'pending' ORDER BY row_number LIMIT ?`)
+        .bind(sitting.id, BATCH_ROWS)
+        .all<SubmissionRow>()
+    ).results;
+    if (subs.length === 0) return 'next';
+    const questions = snapshotQuestions(sitting);
+    const rows = subs.map((s) => ({
+      rowNumber: s.row_number,
+      values: rowValues({ kind: item.kind, nameSnapshot: sitting.name_snapshot, questions, receivedAt: s.received_at, payloadJson: s.payload_json }),
+    }));
+    const tab: TabRef = { sheetId: sitting.sheet_id!, title: sitting.tab_title };
+    const last = subs.at(-1)!;
+    try {
+      await this.driver.writeRows(item.spreadsheet_id!, tab, rows);
+    } catch (err) {
+      if (!(err instanceof SheetsError)) throw err;
+      await this.rowsFailed(sitting.id, last, err);
+      return 'stop';
+    }
+    // The batch is every pending row of the sitting up to the last one written: rows are numbered
+    // in arrival order, so a row that arrived meanwhile has a higher number.
+    await this.db
+      .prepare(
+        `UPDATE submissions SET sheet_status = 'written', written_at = ?, last_error = NULL
+         WHERE sitting_id = ? AND sheet_status = 'pending' AND row_number <= ? AND seq <= ?`,
+      )
+      .bind(this.now, sitting.id, last.row_number, Math.max(...subs.map((s) => s.seq)))
+      .run();
+    await this.succeeded();
+    return 'next';
+  }
+
+  private async rowsFailed(sittingId: string, last: SubmissionRow, err: SheetsError): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE submissions SET attempts = attempts + 1, next_attempt_at = ? + ${BACKOFF_SQL}, last_error = ?
+         WHERE sitting_id = ? AND sheet_status = 'pending' AND row_number <= ?`,
+      )
+      .bind(this.now, err.message, sittingId, last.row_number)
+      .run();
+  }
+
+  // ---- google_state ----
+
+  private async succeeded(): Promise<void> {}
+}
+
+function header(kind: ItemKind, sitting: Pick<SittingRow, 'questions_snapshot_json'>): string[] {
+  const questions: FormQuestionData[] = snapshotQuestions(sitting);
+  return sheetHeader(kind, questions);
+}
+
+export async function flushItem(env: Env, itemId: string, _opts: FlushOptions = {}): Promise<void> {
+  const clock = clockFrom(env);
+  const driver = driverFor(env, clock);
+  if (!driver) return;
+  await new ItemFlush(env, driver, clock.now()).run(itemId);
 }
 
 /** The every-minute cron's Google work: the auth probe, then up to 10 due items (US-069-AC8). */
-export function runSheetsCron(_env: Env, _now: number): Promise<void> {
-  return TODO();
+export async function runSheetsCron(_env: Env, _now: number): Promise<void> {
+  throw new Error('not implemented');
 }
