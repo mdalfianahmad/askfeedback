@@ -29,6 +29,16 @@ fn us036_ac2_one_monitor_fullscreen_fills_the_screen_the_qr_window_is_on() {
     let target = choose_target(&ms, Some(0), Some(0)).expect("a target");
     let mut w = FakeWindow::new(ms.clone());
     let r = enter_fullscreen(&mut w, &ms[target], &strategy_order(Platform::MacOs));
+    // macOS order is (b), (c): simple fullscreen fills the one screen
+    assert_eq!(
+        r.outcome,
+        Outcome::Fullscreen {
+            strategy: Strategy::SimpleFullscreen
+        }
+    );
+    assert_eq!(w.window, laptop().rect);
+    let mut w = FakeWindow::new(ms.clone());
+    let r = enter_fullscreen(&mut w, &ms[target], &strategy_order(Platform::Windows));
     assert_eq!(
         r.outcome,
         Outcome::Fullscreen {
