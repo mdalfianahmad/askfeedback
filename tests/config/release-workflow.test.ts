@@ -1,7 +1,8 @@
 // Release workflow (US-093-AC4, US-080-AC1) and the S0/S6 carried items: release builds go through the CSP
 // overlay with the real relay URL, and refuse to build without an https VITE_RELAY_URL.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -59,8 +60,8 @@ function ancestors(wf: Workflow, name: string, seen = new Set<string>()): Set<st
   return seen;
 }
 /** Runs a workflow step's script with bash, the way a GitHub runner does (`bash -e {0}`). */
-function runStep(step: Step, env: Record<string, string>): { code: number; out: string } {
-  const r = spawnSync('bash', ['-e', '-c', step.run!], { cwd: repo, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', ...env } });
+function runStep(step: Step, env: Record<string, string>, cwd = repo): { code: number; out: string } {
+  const r = spawnSync('bash', ['-e', '-c', step.run!], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', ...env } });
   return { code: r.status ?? -1, out: `${r.stdout}${r.stderr}` };
 }
 
@@ -180,9 +181,11 @@ describe('US-080-AC1 macOS ad-hoc signature check in the release', () => {
       spawnSync('bash', ['-c', `printf '#!/bin/sh\\necho "%s" >&2\\n' "${report}" > ${dir}/codesign && chmod +x ${dir}/codesign`]);
       return `${dir}:${process.env.PATH}`;
     };
-    expect(runStep(check, { PATH: fake('Signature=adhoc') }).code).toBe(0);
-    expect(runStep(check, { PATH: fake('Authority=Developer ID Application') }).code).not.toBe(0);
-    expect(runStep(check, { PATH: fake('code object is not signed at all') }).code).not.toBe(0);
+    // The step writes codesign.txt into its working directory: run it in a throwaway one, not the repo.
+    const cwd = mkdtempSync(join(tmpdir(), 'codesign-'));
+    expect(runStep(check, { PATH: fake('Signature=adhoc') }, cwd).code).toBe(0);
+    expect(runStep(check, { PATH: fake('Authority=Developer ID Application') }, cwd).code).not.toBe(0);
+    expect(runStep(check, { PATH: fake('code object is not signed at all') }, cwd).code).not.toBe(0);
   });
 });
 
