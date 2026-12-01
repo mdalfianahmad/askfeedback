@@ -69,6 +69,16 @@ export const STATES: State[] = [
   },
 ];
 
+/** A clean slate between states in one test: no leftover routes, drafts or thank-you memory. */
+async function reset(page: Page) {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.goto('/x/reset');
+  await page.evaluate(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+}
+
 declare global {
   interface Window {
     axe: { run: (ctx?: unknown, opts?: unknown) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: unknown[]; html: string }> }> }> };
@@ -82,12 +92,13 @@ test.describe('US-064 phone pages on real phones and sizes', () => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await state.open(page);
         // AC1: nothing wider than the screen
-        const widths = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, body: document.body.scrollWidth, view: window.innerWidth }));
-        expect(widths.doc, 'document wider than the viewport').toBeLessThanOrEqual(widths.view);
-        expect(widths.body, 'body wider than the viewport').toBeLessThanOrEqual(widths.view);
+        // (compared with the size under test, not window.innerWidth: a mobile browser widens its layout viewport to fit overflow)
+        const widths = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+        expect(widths.doc, 'document wider than the screen').toBeLessThanOrEqual(size.width);
+        expect(widths.body, 'body wider than the screen').toBeLessThanOrEqual(size.width);
         // AC2: every button, link-button and choice is at least 44 px tall
         const small = await page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>('button, a[href], label.choice')]
+          Array.from(document.querySelectorAll<HTMLElement>("button, a[href], label.choice"))
             .map((el) => ({ tag: el.tagName, text: (el.textContent ?? '').trim().slice(0, 30), h: el.getBoundingClientRect().height }))
             .filter((t) => t.h < 44),
         );
@@ -110,7 +121,11 @@ test.describe('US-064 phone pages on real phones and sizes', () => {
       hosts.add(new URL(r.url()).host);
       urls.push(r.url());
     });
-    for (const state of STATES) await state.open(page);
+    for (const state of STATES) {
+      await reset(page);
+      await state.open(page);
+    }
+    await reset(page);
     await page.goto(`/c/${CLASS_CODE}`);
     await page.getByRole('heading', { name: CLASS_NAME }).waitFor();
     await page.evaluate(() => document.fonts.ready);
@@ -121,6 +136,7 @@ test.describe('US-064 phone pages on real phones and sizes', () => {
 
   test('US-064-AC7: <html lang="en"> and the title names the class or the event', async ({ page }) => {
     for (const state of STATES) {
+      await reset(page);
       await state.open(page);
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await expect(page, state.name).toHaveTitle(state.title);
@@ -138,8 +154,22 @@ test.describe('US-064-AC5 JavaScript off', () => {
   test.use({ javaScriptEnabled: false });
   for (const path of ['/', `/c/${CLASS_CODE}`, `/f/${EVENT_CODE}`]) {
     test(`US-064-AC5: ${path} shows "This page needs JavaScript turned on."`, async ({ page }) => {
+      // Playwright cannot query the DOM with scripting off, so the page is observed two ways:
+      // the parsed document holds the message in the body, and the screen differs from the same page without it.
       await page.goto(path);
-      await expect(page.getByText('This page needs JavaScript turned on.')).toBeVisible();
+      const html = await page.content();
+      expect(html).toMatch(/<body[^>]*>[\s\S]*<noscript>[\s\S]*This page needs JavaScript turned on\.[\s\S]*<\/noscript>/);
+      const withMessage = await page.screenshot();
+      expect((await page.screenshot()).equals(withMessage), 'screenshot is stable').toBe(true);
+      await page.route('**/*', async (route) => {
+        const res = await route.fetch();
+        if (!(res.headers()['content-type'] ?? '').includes('text/html')) return route.fulfill({ response: res });
+        const body = (await res.text()).replace(/<noscript>[\s\S]*?<\/noscript>/, '');
+        return route.fulfill({ response: res, body });
+      });
+      await page.goto(path);
+      const without = await page.screenshot();
+      expect(without.equals(withMessage), 'the message is drawn on screen').toBe(false);
     });
   }
 });
