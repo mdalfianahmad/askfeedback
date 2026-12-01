@@ -1,6 +1,8 @@
 //! Tauri shell. Commands stay thin; logic lives in `display-logic`.
 
+pub mod credentials;
 pub mod display;
+pub mod redact;
 
 use tauri::Manager;
 

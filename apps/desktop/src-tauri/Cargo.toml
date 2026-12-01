@@ -16,3 +16,7 @@ tauri-build = { version = "2.8", features = [] }
 tauri = { version = "2.13", features = [] }
 serde = { version = "1.0", features = ["derive"] }
 display-logic = { path = "../../../crates/display-logic" }
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+tauri-plugin-window-state = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-clipboard-manager = "2"
