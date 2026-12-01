@@ -12,6 +12,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | S3 | s03-relay-sessions | (this PR) | 171/387 automated criteria covered, 216 uncovered (after merging S6); 0/22 manual checks recorded | S4 replaces `scheduleFlush` and `runSheetsCron`; ensure_tab header read through `ensureTabHeader` |
 | S6 | s06-desktop-shell | (this PR) | 117/387 automated criteria covered, 270 uncovered; 0/22 manual checks recorded | US-004-AC5/AC6 manual (owner, volunteer) |
 | S7 | s07-home-items | (this PR) | 153/387 automated criteria covered, 234 uncovered; 0/22 manual checks recorded | US-077-AC2 Start/Stop (S8/S9), US-078-AC1/AC2 live-feed Google state (S8/S9), US-086-AC2/AC3 builder and live screens (S8/S9) |
+| S8 | s08-class-host | (this PR) | 238/387 automated criteria covered, 149 uncovered; 0/22 manual checks recorded | US-077-AC2, US-078-AC1/AC2, US-086-AC2/AC3, US-037-AC3: event builder and event live screens (S9) reuse the S8 components; US-033-AC4 "closes when the app quits" owner check |
 
 ## Open items
 
@@ -21,5 +22,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 - US-086-AC2/AC3: layout/no-scroll tests cover Connect, Home, Settings only; S8 adds class live, S9 adds builder and event live to e2e/desktop/layout.spec.ts.
 
 - US-077-AC2 (Start/Stop part), US-078-AC1/AC2 (live-feed Google state), US-086-AC2/AC3 (builder, live): S8 and S9 finish them; S7 shipped `useConnectivity().needsServer`, `reportGoogle` and `ItemHeader` for them.
+
+- S8 closed the class-screen part of US-077-AC2 (Start/Stop), US-078-AC1/AC2, US-086-AC2/AC3 and US-037-AC3. Still S9's (event builder and event live): US-077-AC2 Start/Stop on the event live screen, US-078-AC1/AC2 on the event live feed, US-086-AC2/AC3 builder and event live, US-037-AC3 chip is in `ItemHeader` so S9 gets it by using the header. PARTIAL until S9.
 
 ## Accepted in writing (will not be closed)

@@ -52,16 +52,20 @@ test('US-032-AC2: Tab goes back link, Start/Stop, Show QR code, Open spreadsheet
   await openSeededClass(page);
   await expect(page.getByTestId('bubble').first()).toBeVisible();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  const order: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    await page.keyboard.press('Tab');
-    const f = await page.evaluate(() => {
+  const focused = () =>
+    page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
       const cs = getComputedStyle(el);
-      return { name: el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '', outline: `${cs.outlineStyle} ${cs.outlineWidth}` };
+      return { tag: el.tagName, name: el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '', outline: `${cs.outlineStyle} ${cs.outlineWidth}` };
     });
+  // WebKit may spend its first Tab on the document itself: start counting at the back link.
+  for (let i = 0; i < 4 && (await focused()).name !== 'All classes and events'; i++) await page.keyboard.press('Tab');
+  const order: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const f = await focused();
     order.push(f.name);
     expect(f.outline, `focus ring on ${f.name}`).toMatch(/^solid (2|3)(\.\d+)?px$/);
+    if (i < 5) await page.keyboard.press('Tab');
   }
   expect(order).toEqual(['All classes and events', 'Stop session', 'Show QR code', 'Open spreadsheet', 'More', 'Hide this question']);
 });
