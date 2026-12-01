@@ -236,3 +236,29 @@ Entry format:
   - `spreadsheet_state = 'missing'` has no way back yet (no route sets it to ready again); its rows stay queued. Whoever builds the reconnect/recreate flow clears it.
   - The S2 status test now seeds `google_state` as `ok` with a later failure (the row never stores `degraded`).
 - Owner-accepted after the gate: `apps/relay/src/env.ts` (test seams `fetch`, `sheets`, `sleep`) and `apps/relay/src/index.ts` (mounts `/__dev/sheets`) changed outside the literal FILE SCOPE.
+## S05 · Phone pages: every audience state · 2026-12-01
+- Shipped: US-051 (AC1–AC6), US-052 (AC1–AC4), US-053 (AC1–AC4), US-054 (AC1, AC2), US-055 (AC1–AC6), US-056 (AC1–AC4), US-057 (AC1–AC4), US-058 (AC1–AC3), US-059 (AC1, AC2), US-060 (AC1–AC4), US-061-AC2, US-062 (AC1, AC2), US-063 (AC1–AC3), US-064 (AC1–AC7), US-085-AC4, and the phone half of US-092-AC6. Shared: `clipToLimit`, `trimmedNotice`, `requiredNotice`, `missingRequiredIds`.
+- Not closed: US-064-AC8 is manual (owner). Nothing else in scope is open.
+- Layout (`apps/relay/audience/src/`): `App.tsx` (route, lookup, kind redirect, title), `lib/api.ts` (the only network code, 10 s timeout, zod parse before every POST), `lib/draft.ts` (sessionStorage draft `af.draft.<CODE>`, localStorage thank-you `af.done.<CODE>`), `lib/ids.ts` (device ID `af.device`, `randomHex32`), `lib/useLimited.ts` (limit and IME rules), `screens/ClassPage.tsx` (B9, B10, B13, B16), `screens/EventPage.tsx` (B11, B12, B14, B18, FORM_CHANGED), `screens/Notices.tsx` (B13, B14, B15, B17), `fonts/` (DM Sans 400/500/700 and Libre Baskerville 400, latin woff2 from the @fontsource packages, OFL licences beside them; no runtime dependency). Specs: `e2e/audience/us-*.spec.ts`; helpers in `e2e/audience/helpers.ts`.
+- Decisions inside the brief's limits:
+  - The draft (with its `submissionId`) is created when the compose view first shows, kept in sessionStorage, and removed only on success. "Ask another question" and "Send another response" create a new one. A reload keeps the id, so a retry after a reload is still a retry.
+  - Restoring answers (after SESSION_CLOSED, reload, or "Load new version") keeps an answer only when the question id exists with the same type; choice answers are also dropped when the option no longer exists.
+  - A single character typed at the limit is ignored; any longer insert (paste) is cut to the limit with "Trimmed to N characters."; during IME composition nothing is cut and the limit applies at composition end. Counter turns brick 20 code points before the limit (280 of 300, 1980 of 2000).
+  - Event counters show from 80% of the limit (240 of 300, 1600 of 2000).
+  - 422 with no usable message and any other 4xx show the relay's `error.message`, else "This can't be sent. Check what you typed and try again." A body the shared schema refuses is never sent (same message).
+  - FORM_CHANGED hides Submit and shows only the banner and "Load new version" (reloads the lookup; answers come back by the restore rule).
+  - Class pages have no thank-you memory; only events remember a sent response (per code, per sitting id).
+  - Fonts are separate files (`assetsInlineLimit: 0`), so they never count towards the 150 KB. Measured: HTML+JS+CSS gzipped 94 066 bytes (91.9 KB of 150 KB).
+  - Straight apostrophes everywhere (PRD text), boards use curly ones.
+- Tests that cannot see everything: IME is simulated with composition and input events (WebKit has no real IME driver). JS-off is asserted from the parsed document plus a screenshot that differs from the same page without the message, because Playwright cannot query a page with scripting off.
+- New setup the owner must do: none. No new environment variables. No migrations. `axe-core` (test-only, not in the bundle) was added to `apps/relay/audience` devDependencies.
+- Owner checks now possible (not seen here, no screen or phone):
+  - US-064-AC8 (manual): open `/c/<class code>` and `/f/<event code>` on the oldest iPhone (iOS 15.0–15.3 if one exists: `:focus-visible` and `overflow-wrap:anywhere` degrade there) and the oldest Android, run a full send and a full submit, note OS and browser versions in MANUAL-CHECKS.md.
+  - Look at all states once on a real phone: fonts, the maroon bar, radio and checkbox marks, the brick counter, keyboard behaviour on the question box (iOS must not zoom: font is 17 px), real IME typing past 300 characters.
+- Watch out: `npm run test:e2e:audience` needs the `wrangler dev` port 8787 free. Real-relay tests send to the seeded class and event (rate limit: 60 per minute per address per item).
+- S05 deviations (owner-accepted, no change):
+  - US-058-AC2: "revisiting the same code during the same sitting" is read as: this device already sent a response for that code and sitting (localStorage `af.done.<CODE>` = sitting id).
+  - Fallback text "This can't be sent. Check your answers and try again." (event) and "…what you typed…" (class) when the shared schema or `checkAnswers` refuses a body the phone built; the body is never sent.
+  - A 429 on the item lookup shows B15 ("Error: server returned 429"), like any other failed lookup.
+  - Reload after "Send another response" shows the thank-you page again until a new response is sent (the memory stays until overwritten).
+  - 5xx on submit shows the boards' B16/B18 body text ("No connection. … still here …") plus the technical line "Error: server returned <status>".

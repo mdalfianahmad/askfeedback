@@ -13,10 +13,11 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | S6 | s06-desktop-shell | (this PR) | 117/387 automated criteria covered, 270 uncovered; 0/22 manual checks recorded | US-004-AC5/AC6 manual (owner, volunteer) |
 | S7 | s07-home-items | (this PR) | 153/387 automated criteria covered, 234 uncovered; 0/22 manual checks recorded | US-077-AC2 Start/Stop (S8/S9), US-078-AC1/AC2 live-feed Google state (S8/S9), US-086-AC2/AC3 builder and live screens (S8/S9) |
 | S4 | s04-relay-google | (this PR) | 215/387 automated criteria covered, 172 uncovered; 0/22 manual checks recorded | BATCH_ROWS lowered to 50 (owner); re-measure CPU on the real Worker; `missing` spreadsheet has no way back yet |
+| S5 | s05-phone | (this PR) | 304/387 automated criteria covered, 83 uncovered; 0/22 manual checks recorded | US-064-AC8 manual (owner QA on the oldest iPhone and Android) |
 
 ## Open items
 
-- US-092-AC6 (used-by half): S0 checked structurally only; S3 and S5 must each import the shared schema in their request path and test it. Desktop half done by S6 (`apps/desktop/src/api/client.test.ts`).
+- US-092-AC6 (used-by half): S0 checked structurally only; S3 and S5 must each import the shared schema in their request path and test it. Desktop half done by S6 (`apps/desktop/src/api/client.test.ts`). Phone half done by S5 (`apps/relay/audience/src/lib/api.ts`, `e2e/audience/us-092-phone-validation.spec.ts`).
 - US-033-AC1/AC2, US-036-AC2: real window behaviour proven only by owner TV checks.
 - US-086-AC4, US-087-AC4: real window restore/focus proven only by unit-tested rules; owner checks in QA pass.
 - US-086-AC2/AC3: layout/no-scroll tests cover Connect, Home, Settings only; S8 adds class live, S9 adds builder and event live to e2e/desktop/layout.spec.ts.
@@ -26,3 +27,4 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 - US-077-AC2 (Start/Stop part), US-078-AC1/AC2 (live-feed Google state), US-086-AC2/AC3 (builder, live): S8 and S9 finish them; S7 shipped `useConnectivity().needsServer`, `reportGoogle` and `ItemHeader` for them.
 
 ## Accepted in writing (will not be closed)
+- S5 (owner-accepted): the phone screens and the US-064, US-085 and US-092 code landed before their tests; their tests were shown failing by deliberate mutations instead of a prior red run.

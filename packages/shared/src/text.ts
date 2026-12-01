@@ -31,3 +31,31 @@ export function lengthProblem(cleaned: string, min: number, max: number): { rule
   if (n > max) return { rule: 'max', limit: max };
   return null;
 }
+
+export interface ClipResult {
+  /** The value to keep in the field: the typed text (not cleaned), cut to at most `max` cleaned code points. */
+  text: string;
+  /** Code points of the cleaned text (what the counter shows). */
+  length: number;
+  trimmed: boolean;
+}
+
+/**
+ * US-052-AC1/AC2, US-056-AC3: the keystroke limit. The count is `textLength(cleanText(value))`, the
+ * same number the relay checks. Over the limit, the longest code-point prefix that fits is kept.
+ */
+export function clipToLimit(value: string, max: number): ClipResult {
+  const length = textLength(cleanText(value));
+  if (length <= max) return { text: value, length, trimmed: false };
+  const points = [...value];
+  const fits = (n: number) => textLength(cleanText(points.slice(0, n).join(''))) <= max;
+  let lo = 0;
+  let hi = points.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (fits(mid)) lo = mid;
+    else hi = mid - 1;
+  }
+  const text = points.slice(0, lo).join('');
+  return { text, length: textLength(cleanText(text)), trimmed: true };
+}
