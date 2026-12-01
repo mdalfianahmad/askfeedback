@@ -33,6 +33,8 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 - S9 PARTIAL: US-042-AC1/AC2 drag by mouse. The handle, the drop rule and the saved order are tested with synthetic DOM drag events (jsdom); no real mouse drag was seen. Move up / Move down are fully tested. Owner: drag a card with a real mouse on the Mac build and on Windows. If Windows does not drag, set `dragDropEnabled: false` on the main window in `apps/desktop/src-tauri/tauri.conf.json` (outside S9's file scope; WebView2 swallows HTML5 drag events while it is on). Whoever owns `tauri.conf.json` finishes it.
 - S9: question IDs are minted on the desktop; the relay keeps IDs it already holds and gives every other one a new ID on each save, so a question added in this visit gets a fresh server ID on every autosave until the form is read again (no effect on a sitting: Start snapshots the IDs held at that moment). Whoever next touches `PUT /form` may keep client IDs for new questions.
 
+- S8 `class.spec.ts` US-032-AC2 focus-ring check failed once on chromium in S9's full run — watch for flakiness.
+
 ## Accepted in writing (will not be closed)
 - S5 (owner-accepted): the phone screens and the US-064, US-085 and US-092 code landed before their tests; their tests were shown failing by deliberate mutations instead of a prior red run.
 - US-032-AC1/AC2/AC3: layout shipped in 86da38c before its tests (944027f); tests shown red by mutation; accepted by owner 2026-12-01.
