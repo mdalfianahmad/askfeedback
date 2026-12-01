@@ -13,7 +13,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 
 ## Open items
 
-- US-092-AC6 (used-by half): S0 checked structurally only; S3 and S5 must each import the shared schema in their request path and test it. S6 (desktop) done: `apps/desktop/src/api/client.test.ts`.
+- US-092-AC6 (used-by half): S0 checked structurally only; S3, S5 and S6 must each import the shared schema in their request path and test it.
 - US-033-AC1/AC2, US-036-AC2: real window behaviour proven only by owner TV checks.
 
 ## Accepted in writing (will not be closed)
