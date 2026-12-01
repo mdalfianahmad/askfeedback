@@ -164,10 +164,10 @@ describe('US-069-AC3 batching', () => {
     expect(Object.keys(rows)).toHaveLength(41);
   });
 
-  it('US-069-AC3: 450 pending rows go out in batches of at most 200 rows per writeRows', { timeout: 30_000 }, async () => {
+  it('US-069-AC3: 120 pending rows go out in batches of at most 50 rows per writeRows (owner: BATCH_ROWS 50)', { timeout: 30_000 }, async () => {
     const it0 = await ready();
     await setFault({ kind: 'transient', untilMs: ctx.clock.now() + 10 * MINUTE, methods: ['writeRows'] });
-    for (let i = 1; i <= 450; i++) {
+    for (let i = 1; i <= 120; i++) {
       await ask(ctx, it0.code, it0.sid, `Q${i}`);
       ctx.clock.advance(1_000); // stays under the SC-13 per-item limit
     }
@@ -175,7 +175,7 @@ describe('US-069-AC3 batching', () => {
     ctx.rec.calls.length = 0;
     await flush(ctx, it0.id);
     const sizes = ctx.rec.calls.filter((c) => c.method === 'writeRows').map((c) => (c.args[2] as unknown[]).length);
-    expect(sizes).toEqual([200, 200, 50]);
+    expect(sizes).toEqual([50, 50, 20]);
     expect((await subsOf(it0.id)).filter((s) => s.sheet_status === 'pending')).toHaveLength(0);
   });
 });
