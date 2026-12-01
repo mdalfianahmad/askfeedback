@@ -80,6 +80,18 @@ describe('US-093 CI pipeline', () => {
     expect(step['continue-on-error'], 'coverage step never turns the check red').toBe(true);
   });
 
+  it('US-093-AC2: the coverage job also prints the --release report (manual checks recorded), and that step never blocks either', () => {
+    const wf = load();
+    const coverage = jobRunning(wf, 'npm run coverage');
+    expect(coverage).toHaveLength(1);
+    const steps = (coverage[0]![1].steps ?? []) as Array<Step & { 'continue-on-error'?: boolean }>;
+    const release = steps.filter((s) => /npm run coverage -- --release$/.test(s.run?.trim() ?? ''));
+    expect(release, 'one --release step').toHaveLength(1);
+    expect(release[0]!['continue-on-error'], '--release report never turns the check red').toBe(true);
+    // Every coverage step reports without blocking, including the plain one.
+    for (const s of steps.filter((st) => st.run?.includes('coverage'))) expect(s['continue-on-error'], s.run).toBe(true);
+  });
+
   it('US-093-AC2: Node 22, npm ci, and npm, Rust and Playwright caches', () => {
     const wf = load();
     const text = readFileSync(CI, 'utf8');
