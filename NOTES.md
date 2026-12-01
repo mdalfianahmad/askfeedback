@@ -180,6 +180,28 @@ Entry format:
   - Key redaction (`redactKeys` in shared, `redact` in Rust, same rule): any run of key characters and dashes with 16+ key characters is redacted whole, so keys glued to letters (`UK7QM…`, `keyK7QM-…`) are caught; spaced keys are runs of 4+ space-separated 4-character groups.
   - US-004-AC5/AC6 owner steps unchanged; US-086-AC4 and US-087-AC4 accepted by the owner as unit-tested rules (LEDGER open item).
 
+## S07 · Desktop: Home, item management, connectivity and Google banners · 2026-12-01
+- Shipped: US-012 (AC3–AC7), US-013 (AC1, AC2, AC6, AC7, AC8), US-014 (AC3, AC4), US-015 (AC1, AC4), US-016 (AC1, AC3; the AC2 desktop half: Archive disabled with "Stop the session first."), US-017 (AC1), US-018 (AC1–AC4), US-019 (AC1–AC3), US-077 (AC1–AC4), US-078 (AC1–AC5), US-079 (AC1–AC4). Shared: `savedAnswers` plural rule.
+- Not closed: none of the automated criteria in scope. PARTIAL (screens that do not exist yet): US-077-AC2 covers New/Create, Rename, Archive, Delete and Rotate key; Start and Stop are S8/S9 (they must use `useConnectivity().needsServer`, text `NEEDS_CONNECTION`). US-018-AC1/AC2 open the S6 placeholder item screens; S8/S9 replace the body. US-078-AC1/AC2 banner reads the Google state from Home and Settings polls only; S8/S9 live feeds must call `reportGoogle` (see Layout). US-086-AC2/AC3 now also cover Create dialog and the item screen; builder/live are still S8/S9.
+- Checksum: 153/387 automated criteria covered, 234 uncovered; 0/22 manual checks recorded.
+- Layout:
+  - `src/home/`: `Home.tsx` (B1), `ItemCard.tsx`, `CreateDialog.tsx`, `useHomeItems.ts` (10 s poll of `/api/items`, plus a best-effort `/api/status` for the Google banner), `cache.ts` (whitelist: no key, no URLs, no codes), `homeNotice.ts` (one-shot "deleted on another computer" message).
+  - `src/items/`: `itemsApi.ts` (every item call goes through `api.request`), `useItem.ts` (10 s poll of `/api/items/:id`; 404 goes Home with the message; `update()` shows a rename at once), `ItemHeader.tsx` (back link, title, inline rename, More menu, confirmations, sheet-missing banner). S8 and S9 render `<ItemHeader item={item} title={name} />` at the top of their screens (see `screens/Placeholder.tsx`).
+  - `src/banners/`: `Banner.tsx` (brick, amber; role=status), `Connectivity.tsx` (`ConnectivityProvider`, `useConnectivity`, `useReportPoll`, `StatusBanners`, mounted once in `App.tsx`), `copy.ts`.
+  - `src/settings/StatusSection.tsx`: Settings › Status.
+  - Live screens: call `useReportPoll(poll)` for their poll and `reportGoogle({state, pendingWrites, lastSuccessAt})` from the live feed's `google` field; use `useConnectivity().needsServer` as `title` and `disabled` on Start, Stop and anything else that writes.
+- Decisions made inside the brief's limits:
+  - RT8W3H: the relay seed has 5 questions, board B1 says 6. The shared fixture (`homeItems`) already holds the board's 6, so desktop component tests assert the board lines exactly. The e2e against the real local relay computes that one card's meta from the relay's count (5) and asserts the other five exactly. `fixtures/` and the relay seed were not touched.
+  - Banner colours are not on any board: brick uses the brick token on a light brick tint, amber uses `#fff4d6`/`#b7791f`/`#5c3b00`. Owner can restyle; they are CSS classes `.banner-brick`, `.banner-amber`.
+  - Banners use `role="status"`, so they never collide with the single `role="alert"` S6 screens use for errors.
+  - Google banner shows only for `degraded` and `needs_reconnect`. `ok` with waiting writes > 0 shows no banner; `fake` (test mode) shows none.
+  - Reachability is optimistic: controls are enabled until a poll fails. Controls that need the server get `disabled` and `title="Needs a connection to the server."`.
+  - Cached Home (offline launch) marks every card "Status unknown" while the list is the cached one; this includes the moment before the first answer on any launch with a cache.
+  - Unarchive on Home applies the change locally at once; the next poll confirms it.
+- S6 tests changed (assertions kept, Home now sends requests): `App.test.tsx` (3 tests), `screens/Connect.test.tsx` (2), `screens/Settings.test.tsx` (1) filter or answer `/api/items`/`/api/status`. `session/race.test.tsx` US-008-AC4 was flaky on main too (5 of 15 runs alone). Cause: the test's `release` handle was overwritten by the third status poll that the Settings poller sends when it restarts after the rotation, so the 401 answered a request carrying the NEW key (a legitimate disconnect). Fixed in the test only (only the second poll is held back); 0 failures in 25 runs, 4 of 4 full desktop runs green. No assertion weakened; no app code bug.
+- New setup the owner must do: none. No new environment variables. No migrations.
+- Owner checks now possible (not manual criteria; not seen here, no screen): look at Home at 1024×640, 1280×800, 1920×1080 on the Mac; the brick and amber banner colours; the card hover and click-anywhere-on-card behaviour; More menu position; the Create dialog.
+- Watch out: `session/homeCache.ts` now writes `localStorage['home-cache']` (outside the S7 file scope, unavoidable: S6 owned the module). Home shows a stale-status flash ("Status unknown") on launch when a cache exists.
 ## S04 · Relay: Google drivers, write queue, retries, status, housekeeping · 2026-12-01
 - Shipped: US-017 (AC4), US-025 (AC4), US-030 (AC4), US-065 (AC1–AC4), US-066 (AC1–AC5), US-067 (AC1, AC3), US-068 (AC1–AC3), US-069 (AC1–AC8), US-070 (AC1–AC4), US-071 (AC1–AC3), US-072 (AC1, AC2), US-073 (AC1–AC4), US-076 (AC1), US-088 (AC2), US-089 (AC1–AC3), US-090 (AC1, AC2).
 - Not closed: none of the automated criteria in scope.
