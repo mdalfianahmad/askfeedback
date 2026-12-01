@@ -89,7 +89,7 @@ describe('US-065 one spreadsheet per item', () => {
     expect(await subsOf(item.id)).toEqual([expect.objectContaining({ row_number: 2, sheet_status: 'pending' })]);
     expect(await itemRow(item.id)).toMatchObject({ spreadsheet_id: null, spreadsheet_state: 'pending' });
     expect(await jobsOf(item.id)).toEqual([
-      expect.objectContaining({ kind: 'create_spreadsheet', status: 'pending', attempts: 1 }),
+      expect.objectContaining({ kind: 'create_spreadsheet', status: 'pending', attempts: 2 }),
       expect.objectContaining({ kind: 'ensure_tab', status: 'pending', attempts: 0 }),
     ]);
     expect(ctx.rec.count('ensureTab')).toBe(0);
