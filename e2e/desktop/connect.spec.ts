@@ -73,9 +73,9 @@ test('US-011-AC3: Start a new workspace against a relay that already has one sho
 test.describe('a key rotated elsewhere', () => {
   test.use({ storedKey: '2D8HNBK7QM4TX9WR' });
 
-  test('US-009-AC1: a 401 from the relay on Settings deletes the key, closes QR windows and shows Connect with the message', async ({ page }) => {
+  test('US-009-AC1: a 401 from the relay (the Home list poll, since S7) deletes the key, closes QR windows and shows Connect with the message', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Settings' }).click();
+    // Home polls on launch now, so the 401 arrives before anyone can open Settings.
     await expect(page.getByRole('heading', { name: 'Connect this computer' })).toBeVisible();
     await expect(page.getByRole('alert')).toContainText(
       "This computer's key no longer works. It may have been changed on another computer. Enter the current key.",

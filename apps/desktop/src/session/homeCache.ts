@@ -1,14 +1,35 @@
-// The Home list cache (filled by S7's Home). In memory only; cleared on disconnect and on a 401 (US-010-AC1).
-let cached: unknown = null;
+// The Home list cache (US-079). localStorage, never the key and never URLs. Cleared on disconnect and on a 401.
+const KEY = 'home-cache';
+
+function store(): Storage | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export const homeCache = {
   get(): unknown {
-    return cached;
+    try {
+      const raw = store()?.getItem(KEY);
+      return raw ? (JSON.parse(raw) as unknown) : null;
+    } catch {
+      return null;
+    }
   },
   set(value: unknown): void {
-    cached = value;
+    try {
+      store()?.setItem(KEY, JSON.stringify(value));
+    } catch {
+      // Storage full or blocked: the cache is a convenience.
+    }
   },
   clear(): void {
-    cached = null;
+    try {
+      store()?.removeItem(KEY);
+    } catch {
+      // nothing to clear
+    }
   },
 };

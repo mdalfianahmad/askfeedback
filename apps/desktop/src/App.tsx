@@ -1,8 +1,9 @@
 // App shell: session (key in memory, global 401) and the screen router.
 import { Connect } from './screens/Connect.tsx';
-import { Home } from './screens/Home.tsx';
+import { Home } from './home/Home.tsx';
 import { Placeholder } from './screens/Placeholder.tsx';
 import { Settings } from './screens/Settings.tsx';
+import { ConnectivityProvider, StatusBanners } from './banners/Connectivity.tsx';
 import { SessionProvider, useSession } from './session/Session.tsx';
 
 function Screen() {
@@ -23,10 +24,19 @@ function Screen() {
   }
 }
 
+/** US-077/US-078: the banners sit above every screen that has a key. */
+function Banners() {
+  const { route } = useSession();
+  return route.name === 'loading' || route.name === 'connect' ? null : <StatusBanners />;
+}
+
 export function App() {
   return (
     <SessionProvider>
-      <Screen />
+      <ConnectivityProvider>
+        <Banners />
+        <Screen />
+      </ConnectivityProvider>
     </SessionProvider>
   );
 }

@@ -164,7 +164,7 @@ describe('Settings › Rotate key', () => {
   });
 
   it('US-008-AC5: at launch a leftover pending key that gets 401 is deleted and the old key kept', async () => {
-    const h = setupHarness({ stored: FIXTURE_KEY, pending: '2D8HNBK7QM4TX9WR', fetch: () => ({ status: 401, body: errorBody('KEY_INVALID') }) });
+    const h = setupHarness({ stored: FIXTURE_KEY, pending: '2D8HNBK7QM4TX9WR', fetch: (r) => (r.path === '/api/workspace/verify' ? { status: 401, body: errorBody('KEY_INVALID') } : { status: 200, body: { items: [], archivedCount: 0 } }) });
     renderApp();
     await screen.findByRole('heading', { name: /Your classes and/ });
     expect(h.store.get('workspace-key')).toBe(FIXTURE_KEY);

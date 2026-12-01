@@ -42,3 +42,8 @@ export function countLabel(kind: ItemKind, n: number): string {
   if (kind === 'class') return n === 1 ? 'question this sitting' : 'questions this sitting';
   return n === 1 ? 'respondent so far' : 'respondents so far';
 }
+
+/** US-078: "{n} answers are" / "1 answer is", for the Google banners. */
+export function savedAnswers(n: number): string {
+  return n === 1 ? '1 answer is' : `${n} answers are`;
+}

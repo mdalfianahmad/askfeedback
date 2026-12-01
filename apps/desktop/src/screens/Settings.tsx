@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { usePoller } from '../api/usePoller.ts';
 import { Alert } from '../components/Alert.tsx';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
+import { NEEDS_CONNECTION } from '../banners/copy.ts';
 import { useCopied } from '../components/useCopied.ts';
+import { StatusSection } from '../settings/StatusSection.tsx';
 import { COPY } from '../copy.ts';
 import { rotateKey } from '../session/rotate.ts';
 import { errorText, useSession, type Notice } from '../session/Session.tsx';
@@ -128,18 +130,14 @@ export function Settings() {
               </div>
               {status.ok === false ? (
                 <div id="rotate-offline" className="muted small">
-                  {COPY.unreachable}
+                  {NEEDS_CONNECTION}
                 </div>
               ) : null}
             </>
           )}
         </section>
 
-        <section className="card" aria-labelledby="status-h">
-          <h2 id="status-h" className="section-title">
-            Status
-          </h2>
-        </section>
+        <StatusSection status={status} />
 
         <section className="card" aria-labelledby="app-h">
           <h2 id="app-h" className="section-title">

@@ -45,13 +45,24 @@ describe('launch', () => {
     const h = setupHarness({ stored: FIXTURE_KEY });
     renderApp();
     await screen.findByRole('heading', { name: /Your classes and/ });
-    expect(h.requests()).toEqual([]);
+    // Home's own list poll (S7) is not a launch call; nothing else may be sent (no verify, no status).
+    expect(h.requests().filter((r) => !r.path.startsWith('/api/items'))).toEqual([]);
   });
 });
 
 describe('US-009 global 401', () => {
   async function inSettingsWith401() {
-    const h = setupHarness({ stored: FIXTURE_KEY, fetch: () => ({ status: 401, body: errorBody('KEY_INVALID') }) });
+    let homeStatusCalls = 0;
+    const h = setupHarness({
+      stored: FIXTURE_KEY,
+      // Home's list answers; every other call (the Settings status poll, an action) gets the 401.
+      // Home's list and its one status call answer; the Settings status poll gets the 401.
+      fetch: (r) => {
+        if (r.path.startsWith('/api/items')) return { status: 200, body: { items: [], archivedCount: 0 } };
+        if (r.path === '/api/status' && homeStatusCalls++ === 0) return STATUS_OK;
+        return { status: 401, body: errorBody('KEY_INVALID') };
+      },
+    });
     homeCache.set({ items: ['cached'] });
     renderApp();
     await screen.findByRole('heading', { name: /Your classes and/ });
@@ -78,7 +89,8 @@ describe('US-009 global 401', () => {
     const h = setupHarness({
       stored: FIXTURE_KEY,
       fetch: (r) => {
-        if (r.path === '/api/status') return statusCalls++ === 0 ? STATUS_OK : { status: 401, body: errorBody('KEY_INVALID') };
+        if (r.path === '/api/status') return statusCalls++ < 2 ? STATUS_OK : { status: 401, body: errorBody('KEY_INVALID') };
+        if (r.path.startsWith('/api/items')) return { status: 200, body: { items: [], archivedCount: 0 } };
         return { status: 401, body: errorBody('KEY_INVALID') };
       },
     });
