@@ -53,3 +53,10 @@ describe('count labels', () => {
     expect(countLabel('event', 38)).toBe('respondents so far');
   });
 });
+
+describe('optionCountLabel', () => {
+  it('US-041-AC2: "k options", and "1 option" for one', async () => {
+    const shared = (await import('../src/index.ts')) as unknown as { optionCountLabel?: (n: number) => string };
+    expect([0, 1, 2, 20].map((n) => shared.optionCountLabel?.(n))).toEqual(['0 options', '1 option', '2 options', '20 options']);
+  });
+});
