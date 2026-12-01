@@ -52,6 +52,7 @@ name = "askfeedback-desktop"
 version = "0.1.0"
 dependencies = [
  "display-logic",
+ "serde",
  "tauri",
  "tauri-build",
 ]

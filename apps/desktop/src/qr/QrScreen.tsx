@@ -1,0 +1,69 @@
+// The QR window's content: window view (B3/B7) or fullscreen view (B4/B8).
+// Rust decides the display and strategy; this only asks and follows `qr-fullscreen-changed`.
+import type { ItemKind } from '@askfeedback/shared';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  currentWindowLabel,
+  onQrFullscreenChanged,
+  qrExitFullscreen,
+  qrFullscreen,
+  type StrategyCode,
+} from '../native/display.ts';
+import { QrFullscreenView } from './QrFullscreenView.tsx';
+import { QrWindowView } from './QrWindowView.tsx';
+
+export interface QrScreenProps {
+  kind: ItemKind;
+  name: string;
+  url: string;
+}
+
+export function QrScreen({ kind, name, url }: QrScreenProps) {
+  const [label] = useState(currentWindowLabel);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [failedTried, setFailedTried] = useState<StrategyCode[] | null>(null);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let live = true;
+    onQrFullscreenChanged((e) => {
+      if (e.label === label) setFullscreen(e.active);
+    })
+      .then((u) => (live ? (unlisten = u) : u()))
+      .catch(() => {});
+    return () => {
+      live = false;
+      unlisten?.();
+    };
+  }, [label]);
+
+  const enter = useCallback(() => {
+    setFailedTried(null);
+    qrFullscreen(label)
+      .then((r) => {
+        if (r.ok) setFullscreen(true);
+        else setFailedTried(r.tried);
+      })
+      .catch(() => setFailedTried([]));
+  }, [label]);
+
+  const exit = useCallback(() => {
+    setFullscreen(false);
+    qrExitFullscreen(label).catch(() => {});
+  }, [label]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') exit();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen, exit]);
+
+  return fullscreen ? (
+    <QrFullscreenView kind={kind} name={name} url={url} onExit={exit} />
+  ) : (
+    <QrWindowView kind={kind} name={name} url={url} onFullscreen={enter} failedTried={failedTried} />
+  );
+}

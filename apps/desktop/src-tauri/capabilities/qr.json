@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "qr",
+  "description": "QR windows (qr-<itemId>): core defaults, so the view can read its label and hear qr-fullscreen-changed. App commands (qr_open, qr_fullscreen, qr_exit_fullscreen, display_monitors, display_log) need no entry: the app declares no command manifest, so Tauri allows them to every window.",
+  "windows": ["qr-*"],
+  "permissions": ["core:default"]
+}

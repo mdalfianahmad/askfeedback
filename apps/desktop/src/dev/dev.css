@@ -1,0 +1,12 @@
+/* Diagnostics screen (Test build only). */
+.dev { padding: 32px 40px; max-width: 960px; }
+.dev h1 { font-family: var(--font-display); color: var(--maroon); margin: 0 0 4px; }
+.dev h2 { font-size: 16px; margin: 24px 0 8px; }
+.dev table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.dev th, .dev td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.dev button { font: 500 14px var(--font-body); padding: 8px 14px; border-radius: 6px; border: 1px solid var(--rule); background: var(--card); cursor: pointer; }
+.dev-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.dev-note { color: var(--muted); font-size: 13px; }
+.dev-error { color: var(--brick); font-size: 13px; }
+.dev-log { font-family: ui-monospace, monospace; font-size: 12px; padding-left: 28px; }
+.dev-link { position: fixed; right: 16px; bottom: 16px; font-size: 13px; color: var(--muted); }
