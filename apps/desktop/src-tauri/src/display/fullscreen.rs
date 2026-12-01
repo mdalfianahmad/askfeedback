@@ -70,6 +70,11 @@ impl EnterGate {
     }
 }
 
+/// STUB (replaced in the feat commit): the guarded entry point `enter` runs through.
+pub fn enter_with<T>(_gate: &EnterGate, _label: &str, run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    run()
+}
+
 #[derive(Default)]
 pub struct DisplayState {
     pub gate: EnterGate,
@@ -356,5 +361,53 @@ mod tests {
         assert!(g.try_begin("qr-b"), "another window is independent");
         g.end("qr-a");
         assert!(g.try_begin("qr-a"), "after the first ends a new call may run");
+    }
+
+    /// @covers US-035-AC1
+    #[test]
+    fn s1_review_overlapping_enters_for_one_label_run_once_and_keep_the_first_exit_rect() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::{Arc, Barrier};
+        let gate = Arc::new(EnterGate::default());
+        let saved: Arc<Mutex<Option<u32>>> = Arc::new(Mutex::new(None));
+        let ran = Arc::new(AtomicUsize::new(0));
+        let started = Arc::new(Barrier::new(2));
+        let release = Arc::new(Barrier::new(2));
+        let first = {
+            let (gate, saved, ran, started, release) = (gate.clone(), saved.clone(), ran.clone(), started.clone(), release.clone());
+            std::thread::spawn(move || {
+                enter_with(&gate, "qr-a", || {
+                    ran.fetch_add(1, Ordering::SeqCst);
+                    started.wait(); // the strategies are running now
+                    release.wait(); // ...until the second call has been refused
+                    *saved.lock().unwrap() = Some(111); // the prior bounds this run read back
+                    Ok(())
+                })
+            })
+        };
+        started.wait();
+        let second = enter_with(&gate, "qr-a", || {
+            ran.fetch_add(1, Ordering::SeqCst);
+            *saved.lock().unwrap() = Some(999); // would overwrite the exit rect
+            Ok(())
+        });
+        release.wait();
+        assert!(first.join().unwrap().is_ok());
+        assert!(second.is_err(), "the overlapping call is refused");
+        assert_eq!(ran.load(Ordering::SeqCst), 1, "its strategies never ran");
+        assert_eq!(*saved.lock().unwrap(), Some(111), "the saved exit rect is the first run's");
+    }
+
+    /// @covers US-035-AC1
+    #[test]
+    fn s1_review_a_failed_or_panicking_run_does_not_leave_the_label_locked() {
+        let gate = EnterGate::default();
+        assert!(enter_with::<()>(&gate, "qr-a", || Err("no display found".into())).is_err());
+        assert!(enter_with(&gate, "qr-a", || Ok(1)).is_ok(), "after an Err the label is free");
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = enter_with::<()>(&gate, "qr-a", || panic!("strategy panicked"));
+        }));
+        assert!(caught.is_err());
+        assert!(enter_with(&gate, "qr-a", || Ok(2)).is_ok(), "after a panic the label is free");
     }
 }

@@ -87,10 +87,13 @@ for (const [label, feed] of [
   ['stopped automatically', feedOf({ open: false, stopReason: 'auto', questions: [] })],
 ] as const) {
   test(`US-032-AC3: axe finds no contrast or label violations on the class screen (${label})`, async ({ page }) => {
+    // No pop-in animation: nothing to wait for before the scan (the CSS honours prefers-reduced-motion).
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockClassFeed(page, feed);
     await openSeededClass(page);
     await expect(page.getByRole('button', { name: /^(Stop|Start) session$/ })).toBeVisible();
-    await page.waitForTimeout(600); // let the pop-in animation of the newest bubble finish
+    if (feed.questions.length) await expect(page.getByTestId('bubble').first()).toBeVisible();
+    expect(await page.getByTestId('bubble').first().evaluate((el) => getComputedStyle(el).animationName).catch(() => 'none')).toBe('none');
     expect(await axeViolations(page)).toEqual([]);
   });
 }

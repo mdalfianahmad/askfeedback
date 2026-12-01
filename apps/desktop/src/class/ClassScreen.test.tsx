@@ -208,12 +208,12 @@ describe('Bubbles', () => {
     const live = liveState({ open: false, sitting: { ...sittingOne, stoppedAt: sittingOne.startedAt + MIN, stopReason: 'host' }, questions: [q(1, 'last week')] });
     await openClass(live);
     await screen.findByText('last week');
+    // The live feed is held back from before the press, so only Start itself can have emptied the screen.
     const gate = deferred<{ status: number; body: unknown }>();
+    live.hold.live = () => gate.promise;
     fireEvent.click(await screen.findByRole('button', { name: 'Start session' }));
     await screen.findByRole('button', { name: 'Stop session' });
-    // From here the live feed of the new sitting is held back.
-    live.hold.live = () => gate.promise;
-    await waitFor(() => expect(screen.queryByText('last week')).toBeNull());
+    expect(screen.queryByText('last week')).toBeNull();
     expect(bubbles()).toHaveLength(0);
     expect(screen.getByTestId('counter').textContent).toBe('0questions this sitting');
     await act(async () => gate.resolve({ status: 200, body: { open: true, sitting: live.sitting, count: 0, lastAt: null, questions: [], hiddenIds: [], cursor: 0, pendingWrites: 0, google: live.google } }));
