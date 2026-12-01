@@ -5,6 +5,7 @@ import type { FormQuestionData, ItemKind } from '@askfeedback/shared';
 import { sheetHeader } from '@askfeedback/shared';
 import { clockFrom } from '../clock.ts';
 import type { Env } from '../env.ts';
+import { testHooks } from '../env.ts';
 import { snapshotQuestions } from '../sittings.ts';
 import { SheetsError } from './driver.ts';
 import type { SheetsDriver, TabRef } from './driver.ts';
@@ -13,6 +14,16 @@ import { driverFor } from './select.ts';
 
 /** US-069-AC3: rows per writeRows call. */
 export const BATCH_ROWS = 200;
+/** Batches one flush writes per sitting before leaving the rest to the next flush. */
+const MAX_BATCHES = 5;
+/** US-069-AC2: one flush per item, for at most this long. */
+export const LEASE_MS = 30_000;
+/** US-069-AC3: how long a submission's flush waits for others arriving with it. */
+export const COALESCE_MS = 1_000;
+/** A coalescing flush goes round again for rows that arrived while it held the lease, at most this often. */
+const MAX_ROUNDS = 3;
+/** US-069-AC8: items per cron run (free plan: 50 outbound requests per invocation). */
+export const CRON_ITEMS = 10;
 /** kv key of the cached Drive folder id (US-065-AC2). */
 export const FOLDER_KEY = 'drive.folder_id';
 const DEFAULT_FOLDER = 'Ask & Feedback';
@@ -59,13 +70,15 @@ interface SubmissionRow {
   payload_json: string;
 }
 
-/** What a step tells the item loop: carry on, or stop this item for now. */
-type Step = 'next' | 'stop';
+/** What a step tells the item loop: carry on, or stop this item for now; `more` = another batch waits. */
+type Step = 'next' | 'stop' | 'more';
 
 class ItemFlush {
   readonly db: D1Database;
   /** Set once this flush has applied the current name; later rename jobs are already covered. */
   private named = false;
+  /** True once this flush wrote anything. */
+  progressed = false;
 
   constructor(
     readonly env: Env,
@@ -221,7 +234,11 @@ class ItemFlush {
         .all<SittingRow>()
     ).results;
     for (const sitting of sittings) {
-      if ((await this.writeSitting(item, sitting)) === 'stop') return;
+      for (let batch = 0; batch < MAX_BATCHES; batch++) {
+        const step = await this.writeSitting(item, sitting);
+        if (step === 'stop') return;
+        if (step === 'next') break;
+      }
     }
   }
 
@@ -256,8 +273,9 @@ class ItemFlush {
       )
       .bind(this.now, sitting.id, last.row_number, Math.max(...subs.map((s) => s.seq)))
       .run();
+    this.progressed = true;
     await this.succeeded();
-    return 'next';
+    return subs.length === BATCH_ROWS ? 'more' : 'next';
   }
 
   private async rowsFailed(sittingId: string, last: SubmissionRow, err: SheetsError): Promise<void> {
@@ -280,14 +298,78 @@ function header(kind: ItemKind, sitting: Pick<SittingRow, 'questions_snapshot_js
   return sheetHeader(kind, questions);
 }
 
-export async function flushItem(env: Env, itemId: string, _opts: FlushOptions = {}): Promise<void> {
+const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Due pending rows of the item (none backing off in their sitting). */
+async function hasDueRows(db: D1Database, itemId: string, now: number): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT 1 AS x FROM submissions u WHERE u.item_id = ? AND u.sheet_status = 'pending'
+         AND NOT EXISTS (SELECT 1 FROM submissions o WHERE o.sitting_id = u.sitting_id AND o.sheet_status = 'pending' AND o.next_attempt_at > ?)
+       LIMIT 1`,
+    )
+    .bind(itemId, now)
+    .first();
+  return row !== null;
+}
+
+/**
+ * Flushes one item under its lease (US-069-AC2). A second flush that finds the lease held leaves
+ * at once, without calling Google. With `coalesce`, the holder first waits COALESCE_MS so rows
+ * arriving together go out in one writeRows (US-069-AC3), then goes round again for rows that
+ * arrived while it held the lease.
+ */
+export async function flushItem(env: Env, itemId: string, opts: FlushOptions = {}): Promise<void> {
   const clock = clockFrom(env);
   const driver = driverFor(env, clock);
   if (!driver) return;
-  await new ItemFlush(env, driver, clock.now()).run(itemId);
+  const db = env.DB;
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const takenAt = clock.now();
+    const leaseUntil = takenAt + LEASE_MS;
+    const lease = await db
+      .prepare('UPDATE items SET flush_lease_until = ? WHERE id = ? AND (flush_lease_until IS NULL OR flush_lease_until <= ?)')
+      .bind(leaseUntil, itemId, takenAt)
+      .run();
+    if (lease.meta.changes !== 1) return;
+    let progressed = false;
+    try {
+      if (opts.coalesce && round === 0) await (testHooks(env).sleep ?? realSleep)(COALESCE_MS);
+      const flush = new ItemFlush(env, driver, clock.now());
+      await flush.run(itemId);
+      progressed = flush.progressed;
+    } finally {
+      await db.prepare('UPDATE items SET flush_lease_until = NULL WHERE id = ? AND flush_lease_until = ?').bind(itemId, leaseUntil).run();
+    }
+    if (!opts.coalesce || !progressed || !(await hasDueRows(db, itemId, clock.now()))) return;
+  }
 }
 
-/** The every-minute cron's Google work: the auth probe, then up to 10 due items (US-069-AC8). */
-export async function runSheetsCron(_env: Env, _now: number): Promise<void> {
-  throw new Error('not implemented');
+/**
+ * Items with due work, oldest due first. Jobs are due at their next_attempt_at; a sitting's rows
+ * are due once none of them is backing off (the latest next_attempt_at). Items whose spreadsheet
+ * is missing are paused (US-071-AC3).
+ */
+const DUE_ITEMS_SQL = `
+  SELECT w.item_id, MIN(w.due) AS due FROM (
+    SELECT item_id, MIN(COALESCE(next_attempt_at, 0)) AS due FROM sheet_jobs WHERE status = 'pending' GROUP BY item_id
+    UNION ALL
+    SELECT item_id, MAX(COALESCE(next_attempt_at, 0)) AS due FROM submissions WHERE sheet_status = 'pending' GROUP BY sitting_id
+  ) w JOIN items i ON i.id = w.item_id
+  WHERE i.spreadsheet_state <> 'missing'
+  GROUP BY w.item_id HAVING MIN(w.due) <= ?
+  ORDER BY due, w.item_id LIMIT ?`;
+
+/** The every-minute cron's Google work: up to CRON_ITEMS due items, oldest due first (US-069-AC4, AC8). */
+export async function runSheetsCron(env: Env, now: number): Promise<void> {
+  if (!driverFor(env, clockFrom(env))) return;
+  const due = (await env.DB.prepare(DUE_ITEMS_SQL).bind(now, CRON_ITEMS).all<{ item_id: string }>()).results;
+  for (const { item_id } of due) {
+    try {
+      await flushItem(env, item_id);
+    } catch (err) {
+      // One item's failure never stops the others. Error names only: no values in logs.
+      console.error(`sheets flush failed: ${err instanceof Error ? err.name : 'unknown'}`);
+    }
+  }
 }
