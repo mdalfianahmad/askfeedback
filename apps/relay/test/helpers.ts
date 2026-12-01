@@ -39,6 +39,12 @@ export interface TestHooks {
   batchFault?: (index: number) => boolean;
   /** Awaited after the key check passes, before the handler runs (forces rotation races). */
   afterKeyCheck?: () => Promise<void>;
+  /** Stub fetch for the real Google driver. */
+  fetch?: typeof fetch;
+  /** Wraps the selected Sheets driver. */
+  sheets?: (driver: unknown) => unknown;
+  /** Replaces the flush coalescing wait (default: resolves at once, so tests never wait in real time). */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export interface CallOptions {
@@ -57,7 +63,7 @@ export function buildEnv(opts: CallOptions = {}): Record<string, unknown> {
     if (v === undefined) delete out[k];
     else out[k] = v;
   }
-  const hooks: TestHooks = { clock: opts.clock ?? fixedClock(), ...opts.hooks };
+  const hooks: TestHooks = { clock: opts.clock ?? fixedClock(), sleep: () => Promise.resolve(), ...opts.hooks };
   out.TEST_HOOKS = hooks;
   return out;
 }

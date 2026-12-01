@@ -1,5 +1,6 @@
 // SC-11 relay configuration. Values come from wrangler.jsonc vars, .dev.vars and secrets; never from code.
 import type { Clock } from './clock.ts';
+import type { SheetsDriver } from './sheets/driver.ts';
 
 export interface Env {
   DB: D1Database;
@@ -27,6 +28,12 @@ export interface TestHooks {
   batchFault?: (index: number) => boolean;
   /** Awaited after the key check passes, before the handler (lets a test force two requests to race). */
   afterKeyCheck?: () => Promise<void>;
+  /** The real Google driver's fetch (a stub that records requests; no test calls Google). */
+  fetch?: typeof fetch;
+  /** Wraps the selected Sheets driver (call recorders, fault injectors). */
+  sheets?: (driver: SheetsDriver) => SheetsDriver;
+  /** Replaces the flush coalescing wait. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /** Hono generics for every handler: bindings plus the key hash set by requireKey. */
@@ -46,5 +53,8 @@ export function testHooks(env: Env): TestHooks {
     codeGen: typeof h.codeGen === 'function' ? h.codeGen : undefined,
     batchFault: typeof h.batchFault === 'function' ? h.batchFault : undefined,
     afterKeyCheck: typeof h.afterKeyCheck === 'function' ? h.afterKeyCheck : undefined,
+    fetch: typeof h.fetch === 'function' ? h.fetch : undefined,
+    sheets: typeof h.sheets === 'function' ? h.sheets : undefined,
+    sleep: typeof h.sleep === 'function' ? h.sleep : undefined,
   };
 }
