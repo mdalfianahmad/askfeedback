@@ -163,7 +163,7 @@ export function EventPage({ item, code, onReload }: { item: PublicItem; code: st
   };
 
   return (
-    <Shell bar="Event feedback" kind="event" code={code}>
+    <Shell bar="Event feedback" kind="event" code={code} roomy>
       <form
         className="stack wide"
         noValidate

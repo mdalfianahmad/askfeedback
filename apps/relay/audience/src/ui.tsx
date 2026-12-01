@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 
-export function Shell({ bar, kind, code, children }: { bar: string; kind: string; code: string; children: ReactNode }) {
+export function Shell({ bar, kind, code, roomy, children }: { bar: string; kind: string; code: string; roomy?: boolean; children: ReactNode }) {
   return (
     <div className="page" data-testid="audience-shell" data-kind={kind} data-code={code}>
       <header className="bar">{bar}</header>
-      <main className="main">{children}</main>
+      <main className={roomy ? 'main roomy' : 'main'}>{children}</main>
     </div>
   );
 }
