@@ -332,7 +332,11 @@ describe('US-023 two laptops press Start or Stop together', () => {
 
   it('US-023-AC2: interleaved starts and stops never leave two open sittings or a sitting stopped before it started', async () => {
     // Laptop clocks disagree: the stops carry earlier times than the starts.
-    for (let round = 0; round < 4; round++) {
+    await start(ECONOMICS.id, { clock: fixedClock(TEST_NOW + 1000) });
+    await stop(ECONOMICS.id, { clock: fixedClock(TEST_NOW) });
+    const skewed = await db.prepare('SELECT started_at, stopped_at FROM sittings WHERE item_id = ?').bind(ECONOMICS.id).first<{ started_at: number; stopped_at: number }>();
+    expect(skewed!.stopped_at).toBeGreaterThanOrEqual(skewed!.started_at);
+    for (let round = 1; round <= 4; round++) {
       const base = TEST_NOW + round * HOUR;
       await Promise.all([
         start(ECONOMICS.id, { clock: fixedClock(base + 1000) }),
