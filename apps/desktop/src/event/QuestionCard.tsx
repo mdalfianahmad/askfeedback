@@ -25,11 +25,13 @@ export interface QuestionCardProps {
   onDropHere: () => void;
   /** Stale form: nothing can be edited until the latest form is loaded. */
   frozen?: boolean;
+  /** Start refused this question (US-021-AC5). */
+  invalid?: boolean;
   /** Locked view (a session is open): summary and options, nothing to click. */
   readOnly?: boolean;
 }
 
-export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, onDelete, canDuplicate, limitNote, onMove, canMoveUp, canMoveDown, onDragStart, onDragEnd, onDropHere, frozen = false, readOnly = false }: QuestionCardProps) {
+export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, onDelete, canDuplicate, limitNote, onMove, canMoveUp, canMoveDown, onDragStart, onDragEnd, onDropHere, frozen = false, readOnly = false, invalid = false }: QuestionCardProps) {
   const empty = q.text.trim() === '';
   const dup = isChoice(q.type) && hasDuplicateOptions(q.options);
   if (readOnly) {
@@ -57,8 +59,9 @@ export function QuestionCard({ q, n, selected, onSelect, onChange, onDuplicate, 
   }
   return (
     <div
-      className={selected ? 'q-card q-card-selected' : 'q-card'}
+      className={(selected ? 'q-card q-card-selected' : 'q-card') + (invalid ? ' q-card-invalid' : '')}
       data-testid="question-card"
+      data-invalid={invalid ? 'true' : undefined}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();

@@ -60,3 +60,7 @@ input.q-text { font-size: 18px; padding: 8px 0; }
 .locked-banner { background: #FBF8F3; border: 1px solid #DDD0BB; color: #2C2926; }
 .q-readonly { cursor: default; }
 .q-readonly-options { margin: 0; padding-left: 20px; font-size: 15px; color: #645C53; display: flex; flex-direction: column; gap: 4px; }
+.start-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.start-btn { background: #6B0A0C; border: 2px solid #6B0A0C; color: #fff; }
+.start-error { max-width: 360px; text-align: right; }
+.q-card-invalid { border: 2px solid #792619; box-shadow: 0 0 0 3px rgba(121, 38, 25, .18); }

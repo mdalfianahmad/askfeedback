@@ -1,5 +1,5 @@
 import { emit } from '@tauri-apps/api/event';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openSessions } from '../session/openSessions.ts';
 import { errorBody, teardownHarness, type FetchReply } from '../test/harness.tsx';
@@ -91,7 +91,7 @@ describe('US-021 start from the builder', () => {
     expect(alert.parentElement!.contains(startBtn())).toBe(true);
     const marked = cards().map((c, i) => [i + 1, c.getAttribute('data-invalid')] as const).filter(([, v]) => v === 'true');
     expect(marked).toEqual([[3, 'true']]);
-    expect(card(3).textContent).toContain('Which parts did you attend?');
+    expect((within(card(3)).getByRole('textbox', { name: 'Question text' }) as HTMLInputElement).value).toBe('Which parts did you attend?');
     // The next edit clears the highlight.
     type(title(), 'Fixed');
     expect(document.querySelector('[data-invalid="true"]')).toBeNull();

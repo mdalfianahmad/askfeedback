@@ -1,8 +1,12 @@
 // Event builder (B5): form title and description, the question cards, autosave, Start collecting responses.
 import { clipToLimit, textLength } from '@askfeedback/shared';
 import { useEffect, useRef, useState } from 'react';
+import { ApiError } from '../api/client.ts';
+import { useConnectivity } from '../banners/Connectivity.tsx';
+import { START_FAILED } from '../session/StartStopButton.tsx';
+import { startSession } from '../session/sessionApi.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
-import { useSession } from '../session/Session.tsx';
+import { errorText, useSession } from '../session/Session.tsx';
 import { ItemHeader } from '../items/ItemHeader.tsx';
 import { useItem } from '../items/useItem.ts';
 import type { SaveStatus } from './autosave.ts';
@@ -46,9 +50,11 @@ export const STALE_TEXT = "These questions were changed on another computer. You
 export const LOCKED_TEXT = 'Questions are locked while responses are being collected. Stop the session to edit them.';
 export const LOCKED_SAVE_TEXT = "Your last change wasn't saved because the session started.";
 export const LEAVE_TEXT = 'Changes not saved yet. Leave anyway?';
+export const START_UNSAVED = 'Changes not saved yet. Try again in a moment.';
 
 export function EventBuilder({ itemId }: { itemId: string }) {
-  const { navigate } = useSession();
+  const { navigate, api } = useSession();
+  const { needsServer } = useConnectivity();
   const { item, name, update } = useItem(itemId);
   const form = useFormDraft(itemId, name);
   const draft = form.view?.draft ?? null;
@@ -56,6 +62,10 @@ export function EventBuilder({ itemId }: { itemId: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ q: DraftQuestion; index: number } | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [invalidId, setInvalidId] = useState<string | null>(null);
+  const startBusy = useRef(false);
   const dragging = useRef<string | null>(null);
   const count = draft?.questions.length ?? 0;
   const full = count >= FORM_MAX_QUESTIONS;
@@ -64,12 +74,46 @@ export function EventBuilder({ itemId }: { itemId: string }) {
   const locked = lockedBySave || item?.status === 'open';
   const frozen = stale;
 
+  // US-021-AC5: the highlight stays until the next edit.
+  useEffect(() => setInvalidId(null), [draft]);
+
   // US-041-AC4: the "Question deleted" message lasts 5 seconds.
   useEffect(() => {
     if (!undo) return;
     const t = setTimeout(() => setUndo(null), UNDO_MS);
     return () => clearTimeout(t);
   }, [undo]);
+
+  /** US-021-AC4: save what is pending, start, open Event live. US-021-AC5: show what the relay refused. */
+  const start = async () => {
+    if (startBusy.current) return;
+    startBusy.current = true;
+    setStarting(true);
+    setStartError(null);
+    setInvalidId(null);
+    try {
+      if (!(await form.flush())) {
+        setStartError(START_UNSAVED);
+        return;
+      }
+      await startSession(api, itemId);
+      navigate({ name: 'event', itemId });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setStartError(err.message || START_FAILED);
+        const index = (err.detail as { questionIndex?: unknown } | null | undefined)?.questionIndex;
+        const target = err.code === 'FORM_INVALID' && typeof index === 'number' ? draft?.questions[index] : undefined;
+        if (target) {
+          // Set after the effect above has cleared the old highlight.
+          setInvalidId(target.id);
+          setSelectedId(target.id);
+        }
+      } else setStartError(err instanceof Error && err.message ? errorText(err) : START_FAILED);
+    } finally {
+      startBusy.current = false;
+      setStarting(false);
+    }
+  };
 
   const add = () => {
     if (!draft || full) return;
@@ -130,6 +174,25 @@ export function EventBuilder({ itemId }: { itemId: string }) {
                 {SAVE_TEXT[status]}
               </span>
             </div>
+          }
+          actions={
+            locked ? null : (
+              <div className="start-wrap">
+                <button type="button" className="session-btn start-btn" disabled={!draft || starting || stale || !!needsServer} title={needsServer} onClick={() => void start()}>
+                  {starting ? 'Starting…' : 'Start collecting responses'}
+                  {starting ? null : (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  )}
+                </button>
+                {startError ? (
+                  <div role="alert" className="hint-bad start-error">
+                    {startError}
+                  </div>
+                ) : null}
+              </div>
+            )
           }
         />
         {form.loadError ? (
@@ -204,6 +267,7 @@ export function EventBuilder({ itemId }: { itemId: string }) {
                     canDuplicate={!full}
                     limitNote={full ? LIMIT_NOTE : undefined}
                     frozen={frozen}
+                    invalid={q.id === invalidId}
                     readOnly={locked}
                     onMove={(delta) => move(i, i + delta)}
                     canMoveUp={i > 0}
