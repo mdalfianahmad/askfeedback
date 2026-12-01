@@ -51,7 +51,7 @@ Entry format:
 
 ## S01 · QR window and fullscreen on the extended display (platform spike) · 2026-12-01
 - Shipped: US-033 (AC1–AC3), US-034 (AC1–AC2), US-035 (AC1–AC5), US-036 (AC1–AC2), US-037 (AC1–AC4), US-038 (AC1–AC2), US-093 (AC6).
-- Not closed: none of the automated criteria in scope. Gate items failing (owner decides): file scope (`apps/desktop/src/main.tsx`, `package-lock.json`, `Cargo.lock` changed); the macOS strategy (a) conflict below.
+- Not closed: none of the automated criteria in scope. Owner accepted: `apps/desktop/src/main.tsx`, `package-lock.json`, `Cargo.lock` outside file scope; fake-driver and mocked-IPC proxies for real-window behaviour (covered by the manual TV checks).
 - Checksum: 37/387 automated criteria covered, 350 uncovered; 0/22 manual checks recorded.
 - Decisions made inside the brief's limits:
   - `crates/display-logic` holds monitor choice, strategy order, the read-back check (monitor name and bounds, window position and size, all within 2 physical px), settle polling (8 × 150 ms), the windowed fallback, exit placement and the watcher. The Tauri layer only implements `WindowDriver` and calls it.
@@ -66,7 +66,7 @@ Entry format:
 - Migrations written, not applied: none.
 - Owner checks now possible: US-035-AC6, US-035-AC7, US-036-AC3, US-037-AC5, US-038-AC3 (macOS, Test build). US-035-AC8, US-038-AC4 wait for a Windows machine.
 - Watch out:
-  - On macOS, Tauri's `set_fullscreen_on_monitor` is tao `Fullscreen::Borderless`, which calls `toggleFullScreen:`, i.e. native fullscreen in its own Space. Strategy (a) is therefore the native-Spaces path on macOS, which the S1 non-negotiable bans and US-035-AC2 requires first. Kept as specified; owner question raised. If the owner drops it, change `strategy_order(Platform::MacOs)` in `crates/display-logic/src/strategy.rs` and its test.
+  - macOS strategy order is (b) then (c); (a) is skipped there because Tauri's `set_fullscreen_on_monitor` is tao `Fullscreen::Borderless`, which calls `toggleFullScreen:` (native fullscreen in its own Space). Owner decision 2026-12-01. On the Mac the diagnostics log shows `strategy=b` or `strategy=c`, never `a`. Windows runs (a) then (c).
   - Playwright element screenshots inject a stylesheet that the app CSP blocks in WebKit; the e2e QR decode rasterises the rendered SVG markup in a blank page instead.
   - Tests that spawn `vite build` must drop vitest's `NODE_ENV=test`, or React's development build is bundled.
   - `QrFullscreenChip` is built and tested but not placed; S8 puts it on the item screens.

@@ -7,10 +7,11 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | Session | Branch | PR | Checksum in the PR | Open items carried |
 |---|---|---|---|---|
 | S0 | s00-scaffold | (this PR) | 18/387 automated criteria covered, 369 uncovered; 0/22 manual checks recorded | US-092-AC6 (used-by half) |
-| S1 | s01-display | not opened (gate items 7, 12 failed; owner decides) | 37/387 automated criteria covered, 350 uncovered; 0/22 manual checks recorded | macOS strategy (a) = native Spaces (owner question) |
+| S1 | s01-display | (this PR) | 37/387 automated criteria covered, 350 uncovered; 0/22 manual checks recorded | US-033-AC1/AC2, US-036-AC2 (real window via owner TV checks) |
 
 ## Open items
 
 - US-092-AC6 (used-by half): S0 checked structurally only; S3, S5 and S6 must each import the shared schema in their request path and test it.
+- US-033-AC1/AC2, US-036-AC2: real window behaviour proven only by owner TV checks.
 
 ## Accepted in writing (will not be closed)
