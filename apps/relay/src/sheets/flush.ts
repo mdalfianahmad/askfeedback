@@ -407,19 +407,32 @@ export async function flushItem(env: Env, itemId: string, opts: FlushOptions = {
 }
 
 /**
- * Items with due work, oldest due first. Jobs are due at their next_attempt_at; a sitting's rows
- * are due once none of them is backing off (the latest next_attempt_at). Items whose spreadsheet
- * is missing are paused (US-071-AC3).
+ * Items with work the flush can do now, oldest due first. This mirrors the flush order: an item
+ * with pending jobs is due when its first job (create, rename, ensure tab) is; otherwise when the
+ * rows of one of its sittings with a tab are (none of them backing off). Rows still waiting for a
+ * tab, and items whose spreadsheet is missing (US-071-AC3), take no slot.
  */
 const DUE_ITEMS_SQL = `
-  SELECT w.item_id, MIN(w.due) AS due FROM (
-    SELECT item_id, MIN(COALESCE(next_attempt_at, 0)) AS due FROM sheet_jobs WHERE status = 'pending' GROUP BY item_id
-    UNION ALL
-    SELECT item_id, MAX(COALESCE(next_attempt_at, 0)) AS due FROM submissions WHERE sheet_status = 'pending' GROUP BY sitting_id
-  ) w JOIN items i ON i.id = w.item_id
-  WHERE i.spreadsheet_state <> 'missing'
-  GROUP BY w.item_id HAVING MIN(w.due) <= ?
-  ORDER BY due, w.item_id LIMIT ?`;
+  WITH first_job AS (
+    SELECT j.item_id, COALESCE(j.next_attempt_at, 0) AS due FROM sheet_jobs j
+    WHERE j.status = 'pending' AND j.id = (
+      SELECT k.id FROM sheet_jobs k WHERE k.item_id = j.item_id AND k.status = 'pending'
+      ORDER BY CASE k.kind WHEN 'create_spreadsheet' THEN 0 WHEN 'rename_spreadsheet' THEN 1 ELSE 2 END, k.created_at, k.id
+      LIMIT 1)
+  ),
+  sitting_due AS (
+    SELECT u.item_id, MAX(COALESCE(u.next_attempt_at, 0)) AS due
+    FROM submissions u JOIN sittings s ON s.id = u.sitting_id
+    WHERE u.sheet_status = 'pending' AND s.sheet_id IS NOT NULL
+    GROUP BY u.sitting_id
+  ),
+  item_due AS (
+    SELECT i.id AS item_id,
+           CASE WHEN f.item_id IS NOT NULL THEN f.due ELSE (SELECT MIN(d.due) FROM sitting_due d WHERE d.item_id = i.id) END AS due
+    FROM items i LEFT JOIN first_job f ON f.item_id = i.id
+    WHERE i.spreadsheet_state <> 'missing'
+  )
+  SELECT item_id FROM item_due WHERE due IS NOT NULL AND due <= ? ORDER BY due, item_id LIMIT ?`;
 
 /** US-070-AC3 / US-090: a refreshToken call; success means "ok", failure is handled as US-070. */
 export async function probe(env: Env, driver: SheetsDriver, now: number): Promise<boolean> {
