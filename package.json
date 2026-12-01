@@ -27,7 +27,8 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck --workspaces --if-present",
     "coverage": "python3 scripts/coverage_check.py PRD.md",
-    "dev:relay": "node apps/relay/scripts/dev.mjs"
+    "dev:relay": "node apps/relay/scripts/dev.mjs",
+    "db:reset:local": "node fixtures/db-reset-local.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

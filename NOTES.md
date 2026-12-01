@@ -70,3 +70,38 @@ Entry format:
   - Playwright element screenshots inject a stylesheet that the app CSP blocks in WebKit; the e2e QR decode rasterises the rendered SVG markup in a blank page instead.
   - Tests that spawn `vite build` must drop vitest's `NODE_ENV=test`, or React's development build is bundled.
   - `QrFullscreenChip` is built and tested but not placed; S8 puts it on the item screens.
+
+## S02 · Relay core: schema, workspace key, items · 2026-12-01
+- Shipped: US-001 (AC1), US-002 (AC1), US-005 (AC1, AC2, AC3, AC5), US-006 (AC1–AC4), US-008 (AC1, AC2), US-011 (AC1, AC2, AC4), US-012 (AC1, AC2), US-013 (AC3, AC4, AC5, AC9), US-014 (AC1, AC2), US-015 (AC2, AC3), US-016 (AC2, AC6), US-017 (AC2, AC5), US-088 (AC1, AC3, AC4, AC5), US-091 (AC1–AC4). Relay half of US-092-AC6 for every body route built here.
+- Not closed: none of the automated criteria in scope.
+- Outside file scope, accepted by the owner: `apps/relay/vitest.config.ts` binds `TEST_MIGRATIONS` (read with `readD1Migrations`) and adds `setupFiles: test/setup/apply-migrations.ts` (US-091-AC2). It also sets development test vars (`ENVIRONMENT`, `GOOGLE_DRIVER`, `PUBLIC_BASE_URL`, `RATE_SALT`); without them the config guard refuses every request under test. `packages/shared` was added to the scope by the owner for the item name rule.
+- Checksum: 75/387 automated criteria covered, 312 uncovered; 0/22 manual checks recorded.
+- Decisions made inside the brief's limits:
+  - A missing `Authorization` header is not a key attempt and is not counted. A malformed header or an unknown key is counted. All three return the same 401 body.
+  - The bearer token goes through shared `normaliseKey`, so lowercase or dashed keys in the header are accepted and hashed in normalised form.
+  - The lockout is checked before the key, so a correct key from a locked-out address gets 429 (US-006-AC2). `POST /api/workspace` shares the counter: a 409 counts as a failure and a locked-out address gets 429 there too.
+  - 429 KEY_RATE_LIMITED carries `error.detail.retryAfter` (whole seconds) and a `Retry-After` header.
+  - Rotating to the current key is a 200 no-op (it cannot be told apart from the US-008-AC2 repeat). The losing rotation gets 401 KEY_INVALID and is not counted as a failed attempt.
+  - Workspace, verify and rotate success bodies are `{ok: true}`. They never echo a key.
+  - `GET /api/items?archived=1` lists archived items only; without it, non-archived only. Both return `archivedCount`.
+  - Item names (owner decision): the rule lives in `packages/shared`. `cleanItemName` applies SC-7 and turns newlines into spaces; `ITEM_NAME_MAX = 80`; the `itemName` schema enforces 1–80 code points. The relay takes names from the shared body schemas. `apps/relay/src/names.ts` keeps only the case-insensitive clash key. The desktop name field (US-014-AC3) should use `cleanItemName` and `ITEM_NAME_MAX`.
+  - NAME_TAKEN: names are compared in JavaScript (`toLowerCase`, Unicode-aware). Every create and rename also swaps a version token in `kv` (key `items.names_version`) in the same batch, and the write only lands if its swap won. A concurrent name write forces a re-read, so the check cannot race. SQL `lower()` stays as a second guard.
+  - Renaming to the identical stored name returns 200 and queues no job.
+  - Code generation: 1 try plus 5 retries on a `items.code` UNIQUE failure, then 500 INTERNAL.
+  - Test seams: `env.TEST_HOOKS` `{clock, codeGen, batchFault, afterKeyCheck}`. They are honoured only when `ENVIRONMENT=development`, and only as functions (wrangler vars can't hold functions).
+  - `/api/status` `google.state` is `fake` whenever `GOOGLE_DRIVER=fake`. Otherwise it is the `google_state` row's state, or `ok` when there is no row. S4 owns that row.
+  - Any `ENVIRONMENT` other than `development` is held to the production rules.
+  - Migration extras beyond SC-15 columns: REFERENCES on item_id/sitting_id, CHECKs on enumerated columns, `fake_sheets` primary key (spreadsheet_id, sheet_id), lookup indexes.
+  - Seed: RT8W3H gets the five B5 questions, so the relay reports `questionCount` 5 where board B1 says 6. Open House 2026 reuses the B5 question texts with its own ids.
+- New setup the owner must do: `RATE_SALT` must be set as a production secret, or every request returns 500 MISCONFIGURED. Apply `apps/relay/migrations/0001_init.sql` to the remote D1 once the database exists (from `apps/relay`: `npx wrangler d1 migrations apply askfeedback --remote`, owner only).
+- Migrations written, not applied remotely: `apps/relay/migrations/0001_init.sql`.
+- Owner checks now possible: none (no manual criteria in scope).
+- Watch out:
+  - Relay test helpers call `app.fetch` with an env object built per call (not `SELF`), so the clock and hooks can be injected. The client address is `CF-Connecting-IP`.
+  - Storage is isolated per test file but shared between tests in one file: reset tables in `beforeEach` (`resetTables`).
+  - `GET /api/health` stays keyless (e2e web server readiness) and is exempt in the US-005-AC1 enumeration. Owner-accepted deviation.
+  - Known limitation (owner-accepted): the key lockout check and the failure count are separate statements, so a parallel burst from one address can land a few more than 10 wrong keys before the 429s start. Keys are 80-bit, so this does not matter in practice.
+  - CORS runs before the config guard. A preflight from an allowed origin gets 204 even while the relay is MISCONFIGURED, and the 500 that follows carries `Access-Control-Allow-Origin`, so the desktop can read it.
+  - Seed vs boards: RT8W3H's `questionCount` is 5 (the five B5 questions), but board B1 says 6. S7 reconciles this.
+  - Rate counters older than 24 h are not purged yet (SC-13). Whoever builds the cron does it.
+  - US-092-AC6 relay half is done for `POST /api/workspace`, `POST /api/workspace/rotate`, `POST /api/items` and `PATCH /api/items/:id`. S3 owes form PUT and submissions.
