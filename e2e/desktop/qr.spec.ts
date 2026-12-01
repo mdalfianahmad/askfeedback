@@ -31,21 +31,30 @@ async function asQrWindow(page: Page) {
   }, LABEL);
 }
 
-/** Screenshot of the rendered QR, decoded with jsQR (pixels read in a blank page, no app CSP). */
+/**
+ * Decodes the QR the page rendered: its SVG markup is rasterised by the browser in a blank page
+ * (an element screenshot would inject a stylesheet the app's CSP blocks in WebKit), then jsQR reads it.
+ */
 async function decodeRendered(page: Page): Promise<string | null> {
-  const png = (await page.locator('.qr-tile').screenshot()).toString('base64');
+  const svg = await page.locator('.qr-tile svg').evaluate((el) => {
+    const copy = el.cloneNode(true) as SVGSVGElement;
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    copy.setAttribute('width', '400');
+    copy.setAttribute('height', '400');
+    return copy.outerHTML;
+  });
   const blank = await page.context().newPage();
-  const { w, h, px } = await blank.evaluate(async (b64) => {
+  const { w, h, px } = await blank.evaluate(async (markup) => {
     const img = new Image();
-    img.src = `data:image/png;base64,${b64}`;
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
     await img.decode();
     const c = document.createElement('canvas');
-    c.width = img.naturalWidth;
-    c.height = img.naturalHeight;
+    c.width = 400;
+    c.height = 400;
     const ctx = c.getContext('2d') as CanvasRenderingContext2D;
-    ctx.drawImage(img, 0, 0);
+    ctx.drawImage(img, 0, 0, 400, 400);
     return { w: c.width, h: c.height, px: Array.from(ctx.getImageData(0, 0, c.width, c.height).data) };
-  }, png);
+  }, svg);
   await blank.close();
   return jsQR(Uint8ClampedArray.from(px), w, h)?.data ?? null;
 }
