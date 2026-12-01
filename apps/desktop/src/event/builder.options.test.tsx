@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { teardownHarness } from '../test/harness.tsx';
 import { advance, card, formState, openEventCard, puts, select, tq, type } from './builder-test-utils.ts';
