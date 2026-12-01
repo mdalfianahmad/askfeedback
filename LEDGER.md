@@ -14,6 +14,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | S7 | s07-home-items | (this PR) | 153/387 automated criteria covered, 234 uncovered; 0/22 manual checks recorded | US-077-AC2 Start/Stop (S8/S9), US-078-AC1/AC2 live-feed Google state (S8/S9), US-086-AC2/AC3 builder and live screens (S8/S9) |
 | S4 | s04-relay-google | (this PR) | 215/387 automated criteria covered, 172 uncovered; 0/22 manual checks recorded | BATCH_ROWS lowered to 50 (owner); re-measure CPU on the real Worker; `missing` spreadsheet has no way back yet |
 | S5 | s05-phone | (this PR) | 304/387 automated criteria covered, 83 uncovered; 0/22 manual checks recorded | US-064-AC8 manual (owner QA on the oldest iPhone and Android) |
+| Fix | fix-e2e-relay-crash | (this PR) | 304/387 automated criteria covered, 83 uncovered; 0/22 manual checks recorded | none |
 
 ## Open items
 
