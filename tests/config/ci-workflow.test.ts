@@ -93,7 +93,7 @@ describe('US-093 CI pipeline', () => {
   });
 
   it('US-093-AC3: this test parses every workflow file the CI contract covers', () => {
-    // Release (US-093-AC4) and Test build (US-093-AC6) workflows arrive in S10 and S1 with their own tests.
+    // The Release and Test build workflows arrive in S10 and S1 with their own tests.
     expect(existsSync(CI)).toBe(true);
     const wf = load();
     expect(typeof wf.jobs).toBe('object');
