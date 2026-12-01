@@ -91,14 +91,12 @@ pub struct RunReport {
     pub prior: Option<ReadBack>,
 }
 
-/// Strategy order for a platform. Native macOS fullscreen Spaces are never a strategy.
+/// Strategy order for a platform. Native macOS fullscreen Spaces are never a strategy, and on
+/// macOS (a) is one: Tauri's `set_fullscreen_on_monitor` is tao `Fullscreen::Borderless`, which
+/// calls `toggleFullScreen:` (owner decision 2026-12-01: macOS runs (b) then (c)).
 pub fn strategy_order(platform: Platform) -> Vec<Strategy> {
     match platform {
-        Platform::MacOs => vec![
-            Strategy::FullscreenOnMonitor,
-            Strategy::SimpleFullscreen,
-            Strategy::BorderlessCover,
-        ],
+        Platform::MacOs => vec![Strategy::SimpleFullscreen, Strategy::BorderlessCover],
         Platform::Windows | Platform::Linux => {
             vec![Strategy::FullscreenOnMonitor, Strategy::BorderlessCover]
         }
