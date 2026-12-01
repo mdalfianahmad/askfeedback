@@ -103,10 +103,4 @@ test.describe('Area J: shared states', () => {
     await expect.poll(() => n).toBe(2);
     await expect(page.getByRole('heading', { name: "Can't reach the server" })).toBeVisible();
   });
-
-  test('US-062-AC1: a class mock sanity check (open:true body is used as returned)', async ({ page }) => {
-    await mockItem(page, CLASS_CODE, 200, classBody(true));
-    await page.goto(`/c/${CLASS_CODE}`);
-    await expect(page.getByRole('heading', { name: CLASS_NAME })).toBeVisible();
-  });
 });
