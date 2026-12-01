@@ -86,6 +86,7 @@ describe('US-089 purge', () => {
     await cron(ctx, PURGE);
     expect(await texts(old.id)).toEqual(['Never written 1?:pending', 'Never written 2?:pending']);
     // An open sitting's rows are never purged either.
+    await setFault({ kind: null });
     ctx.clock.set(PURGE_AT - 60 * DAY);
     const open = await createItem(ctx, 'class', 'Introduction to Economics');
     const sid = await start(ctx, open.id);
