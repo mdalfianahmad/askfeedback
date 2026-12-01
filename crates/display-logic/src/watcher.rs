@@ -13,7 +13,10 @@ pub enum WatchAction {
     /// The target display is gone: leave fullscreen and move the window to the main window's monitor.
     ExitToMain,
     /// The target display changed size: run this strategy again on the new bounds.
-    Rerun { strategy: Strategy, target: Monitor },
+    Rerun {
+        strategy: Strategy,
+        target: Monitor,
+    },
 }
 
 /// Tracks one fullscreen QR window's target display.
@@ -26,12 +29,38 @@ pub struct Watcher {
 
 impl Watcher {
     pub fn new(target: Monitor, strategy: Strategy) -> Self {
-        Self { target, strategy, finished: false }
+        Self {
+            target,
+            strategy,
+            finished: false,
+        }
     }
 
-    /// Feeds one polled monitor list.
+    /// Feeds one polled monitor list. The target is found by name (preferring the same bounds
+    /// when several share a name). An empty list is a failed poll and changes nothing. After
+    /// [`WatchAction::ExitToMain`] the watcher is finished and only returns `Nothing`.
     pub fn poll(&mut self, monitors: &[Monitor]) -> WatchAction {
-        let _ = monitors;
-        todo!()
+        if self.finished || monitors.is_empty() {
+            return WatchAction::Nothing;
+        }
+        let found = monitors
+            .iter()
+            .find(|m| m.name == self.target.name && m.rect == self.target.rect)
+            .or_else(|| monitors.iter().find(|m| m.name == self.target.name));
+        let Some(now) = found else {
+            self.finished = true;
+            return WatchAction::ExitToMain;
+        };
+        let resized =
+            now.rect.width != self.target.rect.width || now.rect.height != self.target.rect.height;
+        self.target = now.clone();
+        if resized {
+            WatchAction::Rerun {
+                strategy: self.strategy,
+                target: now.clone(),
+            }
+        } else {
+            WatchAction::Nothing
+        }
     }
 }
