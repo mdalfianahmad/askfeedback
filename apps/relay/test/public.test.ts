@@ -21,6 +21,8 @@ const OPEN_HOUSE = byName('Open House 2026'); // stopped event QW5E8N
 const CONTRACTS_SITTING = 'st_mn4k7q00000000000006';
 const DINNER_SITTING = 'st_rt8w3h00000000000002';
 const ARCHIVED_CODE = 'AR7CHV';
+/** High-volume tests (dozens to hundreds of sequential requests) need more than the 5 s default on CI runners. */
+const HEAVY_TIMEOUT_MS = 30_000;
 
 const [ENJOY, HEARD, PARTS, CHANGE, NAME] = eventQuestions.map((q) => q.id) as [string, string, string, string, string];
 const VALID_ANSWERS = { [ENJOY]: 'The food', [HEARD]: 'Friend or family', [PARTS]: ['Silent auction', 'Dinner'], [CHANGE]: '', [NAME]: '' };
@@ -268,7 +270,7 @@ describe('US-074 server-side input validation', () => {
 });
 
 describe('US-067 class rows', () => {
-  it('US-067-AC2: row numbers are allocated in the insert batch: 2, then 3, no gaps or repeats under 20 concurrent submissions', async () => {
+  it('US-067-AC2: row numbers are allocated in the insert batch: 2, then 3, no gaps or repeats under 20 concurrent submissions', { timeout: HEAVY_TIMEOUT_MS }, async () => {
     const started = await json<{ sitting: { id: string } }>(await api().post(`/api/items/${BUSINESS.id}/session/start`));
     const sittingId = started.sitting.id;
     const first = await submit(BUSINESS.code, { submissionId: sid(), sittingId, text: 'First?' });

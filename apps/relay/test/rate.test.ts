@@ -14,6 +14,8 @@ const CONTRACTS_SITTING = 'st_mn4k7q00000000000006';
 const DINNER_SITTING = 'st_rt8w3h00000000000002';
 const ADDRESS = '198.51.100.20';
 const HEARD = eventQuestions[1]!.id;
+/** High-volume tests (dozens to hundreds of sequential requests) need more than the 5 s default on CI runners. */
+const HEAVY_TIMEOUT_MS = 30_000;
 
 type ErrorBody = { error: { code: string; message: string; detail?: { retryAfter?: number } } };
 
@@ -86,14 +88,14 @@ describe('US-075-AC1 every SC-13 row: n accepted, n+1 refused with retryAfter', 
     await expectLimited(await submitEvent({ clock }), 60);
   });
 
-  it('US-075-AC1: submissions per address hash per item: 60 per 60 s', async () => {
+  it('US-075-AC1: submissions per address hash per item: 60 per 60 s', { timeout: HEAVY_TIMEOUT_MS }, async () => {
     const clock = fixedClock();
     expect(await times(60, (i) => submitClass({ clock, deviceId: dev(100 + i) }))).toEqual(Array(60).fill(201));
     await expectLimited(await submitClass({ clock, deviceId: dev(999) }), 60);
     expect((await submitClass({ clock, deviceId: dev(999), address: '198.51.100.21' })).status).toBe(201);
   });
 
-  it('US-075-AC1: submissions per item: 300 per 60 s', async () => {
+  it('US-075-AC1: submissions per item: 300 per 60 s', { timeout: HEAVY_TIMEOUT_MS }, async () => {
     const clock = fixedClock();
     // 300 devices over 6 addresses (50 each), so neither the device nor the address limit is reached.
     const statuses = await times(300, (i) => submitClass({ clock, deviceId: dev(1000 + i), address: `198.51.100.${30 + (i % 6)}` }));
@@ -103,7 +105,7 @@ describe('US-075-AC1 every SC-13 row: n accepted, n+1 refused with retryAfter', 
     expect((await submitEvent({ clock, deviceId: dev(5001), address: '198.51.100.99' })).status).toBe(201);
   });
 
-  it('US-075-AC1: unknown-code lookups per address hash: 30 per 60 s', async () => {
+  it('US-075-AC1: unknown-code lookups per address hash: 30 per 60 s', { timeout: HEAVY_TIMEOUT_MS }, async () => {
     const clock = fixedClock();
     expect(await times(30, (i) => lookup(`ZZZZ${String(i).padStart(2, '0')}`, clock))).toEqual(Array(30).fill(404));
     await expectLimited(await lookup('ZZZZ99', clock), 60);
@@ -139,7 +141,7 @@ describe('US-075-AC1 every SC-13 row: n accepted, n+1 refused with retryAfter', 
 });
 
 describe('US-075 windows, non-effect, storage', () => {
-  it('US-075-AC2: requests are accepted again once the window has passed', async () => {
+  it('US-075-AC2: requests are accepted again once the window has passed', { timeout: HEAVY_TIMEOUT_MS }, async () => {
     const clock = fixedClock();
     expect(await times(5, () => submitClass({ clock }))).toEqual(Array(5).fill(201));
     clock.advance(59_999);
@@ -186,7 +188,7 @@ describe('US-075 windows, non-effect, storage', () => {
     expect(everything).not.toContain(deviceId);
   });
 
-  it('US-075-AC6: 40 different device ids from one address, one question each within 60 seconds, are all accepted', async () => {
+  it('US-075-AC6: 40 different device ids from one address, one question each within 60 seconds, are all accepted', { timeout: HEAVY_TIMEOUT_MS }, async () => {
     const clock = fixedClock();
     const statuses = await times(40, (i) => {
       clock.set(TEST_NOW + i * 1000);
