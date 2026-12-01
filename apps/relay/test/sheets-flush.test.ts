@@ -13,7 +13,6 @@ import {
   context,
   createItem,
   cron,
-  db,
   fakeTab,
   flush,
   freshRelay,

@@ -54,7 +54,13 @@ export class Recorder {
           const { SheetsError } = await import('../src/sheets/driver.ts');
           throw new SheetsError(f.kind as never, `injected ${f.kind}`);
         }
-        const result = await (d[m] as (...a: unknown[]) => Promise<unknown>)(...args);
+        let result: unknown;
+        try {
+          result = await (d[m] as (...a: unknown[]) => Promise<unknown>)(...args);
+        } catch (err) {
+          call.error = (err as { kind?: string }).kind ?? 'thrown';
+          throw err;
+        }
         if (f && f.afterSuccess) {
           // The call reached Google, but the answer was lost (US-069-AC5 replay).
           f.times -= 1;
@@ -216,3 +222,15 @@ export const subsOf = async (itemId: string) =>
 export const googleRow = () => db.prepare('SELECT * FROM google_state WHERE id = 1').first<Record<string, unknown>>();
 
 export const MINUTE = 60_000;
+
+/**
+ * Someone editing the spreadsheet by hand in Google. These write fake_sheets directly because
+ * they stand for a person acting outside the relay, not for relay state.
+ */
+export const byHand = {
+  renameTab: (spreadsheetId: string, sheetId: number, title: string) =>
+    db.prepare('UPDATE fake_sheets SET title = ? WHERE spreadsheet_id = ? AND sheet_id = ?').bind(title, spreadsheetId, sheetId).run(),
+  deleteTab: (spreadsheetId: string, sheetId: number) =>
+    db.prepare('DELETE FROM fake_sheets WHERE spreadsheet_id = ? AND sheet_id = ?').bind(spreadsheetId, sheetId).run(),
+  deleteSpreadsheet: (spreadsheetId: string) => db.prepare('DELETE FROM fake_sheets WHERE spreadsheet_id = ?').bind(spreadsheetId).run(),
+};
