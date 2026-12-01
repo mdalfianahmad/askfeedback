@@ -1,6 +1,6 @@
 // App shell: session (key in memory, global 401) and the screen router.
 import { Connect } from './screens/Connect.tsx';
-import { Home } from './screens/Home.tsx';
+import { Home } from './home/Home.tsx';
 import { Placeholder } from './screens/Placeholder.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { SessionProvider, useSession } from './session/Session.tsx';

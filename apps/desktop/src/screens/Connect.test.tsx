@@ -85,7 +85,7 @@ describe('Connect · I have a key', () => {
     fireEvent.change(keyField(), { target: { value: FIXTURE_DISPLAY } });
     fireEvent.click(connectButton());
     await screen.findByRole('heading', { name: /Your classes and/ });
-    expect(h.requests().map((r) => [r.method, r.path, r.auth])).toEqual([['GET', '/api/workspace/verify', `Bearer ${FIXTURE_KEY}`]]);
+    expect(h.requests().filter((r) => r.path.startsWith('/api/workspace')).map((r) => [r.method, r.path, r.auth])).toEqual([['GET', '/api/workspace/verify', `Bearer ${FIXTURE_KEY}`]]);
     expect(h.ipc('key_set').map((e) => e.kind === 'ipc' && e.args)).toEqual([{ key: FIXTURE_KEY }]);
     expect(h.store.get('workspace-key')).toBe(FIXTURE_KEY);
   });
@@ -148,7 +148,7 @@ describe('Connect · I have a key', () => {
     expect(connectButton().disabled).toBe(true);
     release({ status: 200, body: { ok: true } });
     await screen.findByRole('heading', { name: /Your classes and/ });
-    expect(h.requests()).toHaveLength(1);
+    expect(h.requests().filter((r) => r.path.startsWith('/api/workspace'))).toHaveLength(1);
   });
 });
 
