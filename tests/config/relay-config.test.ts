@@ -58,3 +58,10 @@ describe('relay scaffold config (S0)', () => {
     expect(script).toMatch(/'--local'/);
   });
 });
+
+describe('relay cron triggers (S4)', () => {
+  it('US-089-AC1 / US-090-AC1: wrangler.jsonc runs the every-minute cron, the daily purge at 19:00 UTC and the weekly keep-alive "5 19 * * SUN"', () => {
+    const w = jsonc('apps/relay/wrangler.jsonc');
+    expect(w.triggers).toEqual({ crons: ['* * * * *', '0 19 * * *', '5 19 * * SUN'] });
+  });
+});

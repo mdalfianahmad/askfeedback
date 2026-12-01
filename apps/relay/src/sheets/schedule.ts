@@ -1,9 +1,13 @@
-// Hook called after every accepted submission (US-067). S3 ships it as a documented no-op so the
-// submission path never reaches Google; S4 replaces the body with the real flush scheduling
-// (for example `ctx.waitUntil(flushItem(env, itemId))`). It must never throw into the request.
+// Called after every accepted submission (US-069-AC1): flush the item in the background. The
+// response never waits for Google, and a failing flush never reaches the request.
 import type { ExecutionContext } from 'hono';
 import type { Env } from '../env.ts';
+import { flushItem } from './flush.ts';
 
-export function scheduleFlush(_ctx: ExecutionContext, _env: Env, _itemId: string): void {
-  // Intentionally empty until S4.
+export function scheduleFlush(ctx: ExecutionContext, env: Env, itemId: string): void {
+  ctx.waitUntil(
+    flushItem(env, itemId, { coalesce: true }).catch((err: unknown) => {
+      console.error(`background flush failed: ${err instanceof Error ? err.name : 'unknown'}`);
+    }),
+  );
 }

@@ -6,6 +6,7 @@ import type { AppEnv } from './env.ts';
 import { MESSAGES, fail } from './errors.ts';
 import { registerPublicRoutes } from './routes/public.ts';
 import { registerHostRoutes } from './routes/table.ts';
+import { registerDevSheetsRoutes } from './sheets/dev.ts';
 import { createWorkspace } from './routes/workspace.ts';
 
 export const app = new Hono<AppEnv>();
@@ -35,6 +36,9 @@ registerPublicRoutes(app);
 
 // Every host route, behind requireKey.
 registerHostRoutes(app);
+
+// US-073-AC4: fake-Google inspect and fault injection, development + fake only (404 otherwise).
+registerDevSheetsRoutes(app);
 
 app.notFound((c) => fail(c, 404, 'NOT_FOUND', MESSAGES.NOT_FOUND));
 

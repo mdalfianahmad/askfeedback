@@ -12,6 +12,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | S3 | s03-relay-sessions | (this PR) | 171/387 automated criteria covered, 216 uncovered (after merging S6); 0/22 manual checks recorded | S4 replaces `scheduleFlush` and `runSheetsCron`; ensure_tab header read through `ensureTabHeader` |
 | S6 | s06-desktop-shell | (this PR) | 117/387 automated criteria covered, 270 uncovered; 0/22 manual checks recorded | US-004-AC5/AC6 manual (owner, volunteer) |
 | S7 | s07-home-items | (this PR) | 153/387 automated criteria covered, 234 uncovered; 0/22 manual checks recorded | US-077-AC2 Start/Stop (S8/S9), US-078-AC1/AC2 live-feed Google state (S8/S9), US-086-AC2/AC3 builder and live screens (S8/S9) |
+| S4 | s04-relay-google | (this PR) | 215/387 automated criteria covered, 172 uncovered; 0/22 manual checks recorded | BATCH_ROWS lowered to 50 (owner); re-measure CPU on the real Worker; `missing` spreadsheet has no way back yet |
 
 ## Open items
 
@@ -19,6 +20,8 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 - US-033-AC1/AC2, US-036-AC2: real window behaviour proven only by owner TV checks.
 - US-086-AC4, US-087-AC4: real window restore/focus proven only by unit-tested rules; owner checks in QA pass.
 - US-086-AC2/AC3: layout/no-scroll tests cover Connect, Home, Settings only; S8 adds class live, S9 adds builder and event live to e2e/desktop/layout.spec.ts.
+- S4 batch size: a 200-row flush measured 19.9–33.1 ms sampled CPU in local `wrangler dev`; owner set `BATCH_ROWS` to 50. Re-measure on the real Worker after cutover.
+- S4: `items.spreadsheet_state = 'missing'` (US-071-AC3) has no route back to `ready`; the session that builds reconnect/recreate clears it.
 
 - US-077-AC2 (Start/Stop part), US-078-AC1/AC2 (live-feed Google state), US-086-AC2/AC3 (builder, live): S8 and S9 finish them; S7 shipped `useConnectivity().needsServer`, `reportGoogle` and `ItemHeader` for them.
 
