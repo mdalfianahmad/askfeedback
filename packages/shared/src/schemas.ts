@@ -1,7 +1,7 @@
 // SC-9 request bodies. One schema per body; relay, phone and desktop import these.
 import { z } from 'zod';
 import { CODE_ALPHABET, KEY_LENGTH } from './codes.ts';
-import { cleanText, textLength } from './text.ts';
+import { ITEM_NAME_MAX, cleanItemName, cleanText, textLength } from './text.ts';
 
 /** A string cleaned by SC-7 whose code-point length is within [min, max]. */
 const cleaned = (min: number, max: number) =>
@@ -18,10 +18,11 @@ export const workspaceCreateBody = z.strictObject({ key: normalisedKey });
 export const workspaceRotateBody = z.strictObject({ newKey: normalisedKey });
 
 export const itemKind = z.enum(['class', 'event']);
+/** US-014: cleaned, newlines as spaces, 1-80 code points. */
 const itemName = z
   .string()
-  .transform(cleanText)
-  .refine((s) => textLength(s) >= 1, { message: 'name is required' });
+  .transform(cleanItemName)
+  .refine((s) => textLength(s) >= 1 && textLength(s) <= ITEM_NAME_MAX, { message: `name must be 1-${ITEM_NAME_MAX} characters` });
 
 export const itemCreateBody = z.strictObject({ kind: itemKind, name: itemName });
 

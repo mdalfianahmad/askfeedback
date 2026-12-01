@@ -15,3 +15,11 @@ export function cleanText(input: string): string {
 export function textLength(s: string): number {
   return [...s].length;
 }
+
+/** US-014: item names are 1-80 code points after cleanItemName. */
+export const ITEM_NAME_MAX = 80;
+
+/** US-014: SC-7 cleaning, then every newline becomes a space. */
+export function cleanItemName(input: string): string {
+  return cleanText(input).replace(/\n/g, ' ');
+}
