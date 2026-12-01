@@ -13,8 +13,11 @@ import { rowValues } from './rows.ts';
 import { driverFor } from './select.ts';
 import { probeDue, readGoogle, recordFailure, recordProbe, recordSuccess, redact } from './state.ts';
 
-/** US-069-AC3: rows per writeRows call. */
-export const BATCH_ROWS = 200;
+/**
+ * US-069-AC3: rows per writeRows call ("up to 200"). Owner decision S4: 50, because a 200-row
+ * flush measured 19.9-33.1 ms sampled CPU in local wrangler dev against the free plan's 10 ms.
+ */
+export const BATCH_ROWS = 50;
 /** Batches one flush writes per sitting before leaving the rest to the next flush. */
 const MAX_BATCHES = 5;
 /** US-069-AC2: one flush per item, for at most this long. */
