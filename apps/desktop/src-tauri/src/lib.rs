@@ -61,9 +61,15 @@ pub fn run() {
             quit::app_quit,
         ])
         .on_window_event(|window, event| {
-            // A QR window went away: the host screen stops counting it (keep-awake, US-039).
             if let tauri::WindowEvent::Destroyed = event {
+                // A QR window went away: the host screen stops counting it (keep-awake, US-039).
                 qr_sync::announce_closed(window.app_handle(), window.label());
+                // The main window is gone (macOS keeps the app running): nothing is on show, so the display
+                // assertion goes back and a later quit needs no question.
+                if window.label() == "main" {
+                    window.app_handle().state::<keepawake::SystemKeepAwake>().release();
+                    window.app_handle().state::<quit::QuitState>().open.store(false, std::sync::atomic::Ordering::SeqCst);
+                }
             }
             // Closing a fullscreen QR window: undo fullscreen first so macOS shows the menu bar
             // and Dock again (US-037-AC5), then let it close.
