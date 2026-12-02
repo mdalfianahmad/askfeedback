@@ -165,6 +165,11 @@ Then **Deploy** (or **Save and deploy**). Tell Claude you are done; it checks th
 2. Cloudflare dashboard › Workers & Pages › `askfeedback` › Settings › Variables and Secrets › `GOOGLE_REFRESH_TOKEN` › edit, paste the new token, deploy.
 3. Within about 10 minutes the banner clears and waiting answers are written.
 
+If the banner is still there after 10 minutes, see Google's exact answer: Cloudflare › Storage & Databases › D1 › `askfeedback` › **Console**, run `SELECT state, last_error, datetime(last_probe_at/1000,'unixepoch') AS probed FROM google_state;` (tokens are never stored in `last_error`). The relay re-tests Google every 10 minutes, at the `probed` time.
+- `unauthorized_client`: the token was made for a different client than `GOOGLE_CLIENT_ID`. Usually the Playground's gear box was ticked after authorising, or not at all; the Playground test still passes with such a token. Open the Playground in a fresh tab, tick **Use your own OAuth credentials** with the same client ID and secret as in Cloudflare *before* Authorize APIs, and redo steps 1–2.
+- `invalid_client`: `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` in Cloudflare is wrong; see below.
+- `invalid_grant`: the token was pasted wrong (spaces, quotes, a line break) or revoked; redo steps 1–2.
+
 If D8 fails with an "invalid client" error, the client secret was reset or deleted: in Google Cloud › Google Auth Platform › Clients, add a new secret, put it in `GOOGLE_CLIENT_SECRET` the same way, then redo steps 1–2.
 
 If the NGO ever moves to Google Workspace and an admin blocks the app, send the admin this:
