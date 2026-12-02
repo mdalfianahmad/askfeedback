@@ -364,3 +364,6 @@ Entry format:
 - macOS (and Windows): `tauri.conf.json` has `createUpdaterArtifacts: true`, so the bundler signs the updater bundle and fails with "public key found, but no private key" without `TAURI_SIGNING_PRIVATE_KEY`. Both Test build steps now pass `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from secrets, as release.yml does.
 - Guard: `tests/config/build-portability.test.ts` (runs in CI's `npm run test:config`): fails if any `vite*/vitest*.config.*` in the repo uses `.pathname` or reads `import.meta.url` without `fileURLToPath`; fails if any workflow step running `tauri:build` or `tauri-action` lacks either secret (step, job or workflow env). Both shown red before the fix.
 - Not verified here: the Test build itself was not run (brief). Owner: re-run Test build; both jobs should now get past `vite build` and bundling. Needs the two repository secrets set (INSTALL.md › Releasing).
+
+## Fix · Stale D1 placeholder test · 2026-12-02
+- `tests/config/relay-config.test.ts` still expected the placeholder D1 id `00000000-…` after the cutover commit (76d1a50) set the real one in `apps/relay/wrangler.jsonc`, so CI's unit job was red on main. The test now checks the id is a lowercase UUID and not the all-zero placeholder, plus `migrations_dir: 'migrations'`. Shown red by planting the placeholder back. No relay file changed.

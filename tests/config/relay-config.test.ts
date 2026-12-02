@@ -15,12 +15,16 @@ const SC11_VARS = ['ENVIRONMENT', 'GOOGLE_DRIVER', 'PUBLIC_BASE_URL', 'DRIVE_FOL
 const SC11_SECRETS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REFRESH_TOKEN', 'RATE_SALT'];
 
 describe('relay scaffold config (S0)', () => {
-  it('wrangler.jsonc: Worker askfeedback, D1 DB askfeedback with placeholder id, production vars', () => {
+  it('wrangler.jsonc: Worker askfeedback, D1 DB askfeedback with a real (UUID, non-placeholder) id, production vars', () => {
     const w = jsonc('apps/relay/wrangler.jsonc');
     expect(w.name).toBe('askfeedback');
     expect(w.d1_databases).toEqual([
-      expect.objectContaining({ binding: 'DB', database_name: 'askfeedback', database_id: '00000000-0000-0000-0000-000000000000' }),
+      expect.objectContaining({ binding: 'DB', database_name: 'askfeedback', migrations_dir: 'migrations' }),
     ]);
+    // Cutover set the real D1 id: a lowercase UUID, never the all-zero placeholder.
+    const id = String(w.d1_databases[0].database_id);
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(id).not.toBe('00000000-0000-0000-0000-000000000000');
     expect(w.vars).toMatchObject({ ENVIRONMENT: 'production', GOOGLE_DRIVER: 'real' });
     expect(typeof w.vars.PUBLIC_BASE_URL).toBe('string');
     for (const secret of SC11_SECRETS) expect(w.vars[secret], `${secret} is never a var`).toBeUndefined();
