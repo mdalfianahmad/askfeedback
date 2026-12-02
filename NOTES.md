@@ -367,3 +367,9 @@ Entry format:
 
 ## Fix · Stale D1 placeholder test · 2026-12-02
 - `tests/config/relay-config.test.ts` still expected the placeholder D1 id `00000000-…` after the cutover commit (76d1a50) set the real one in `apps/relay/wrangler.jsonc`, so CI's unit job was red on main. The test now checks the id is a lowercase UUID and not the all-zero placeholder, plus `migrations_dir: 'migrations'`. Shown red by planting the placeholder back. No relay file changed.
+
+## Fix · More menu off-screen on narrow-ish windows · 2026-12-02
+- Owner report (Test build, class "Khuluquna"): More's menu could not be read. At some widths (first seen at 1096 px; any name) `.item-title-row` keeps the title and actions on one line and wraps More alone to the left edge; `.menu` is `right: 0` with `min-width: 220px`, so it opened off the window's left side.
+- Fix: `ItemHeader` measures the menu in a layout effect on open and adds `menu-left` (`left: 0; right: auto`) when its left edge is outside the window. Resets to right-aligned on close.
+- Guard: `e2e/desktop/class.spec.ts` sweeps 1024–1920 px in 8 px steps with a long and a short name, both engines; checks the menu box is inside the window and Rename/Archive/Delete are each the topmost element at their centre. Red at 1096 before the fix.
+- Checked by eye in Chromium at 1096 px (screenshot). Not checked in the real Mac app: owner, on the next Test build.
