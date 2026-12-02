@@ -53,3 +53,6 @@ Format: `| ID | who | device and OS version | PASS or FAIL | YYYY-MM-DD |` (add 
 
 | ID | Who | Device and OS | Result | Date |
 |---|---|---|---|---|
+| US-080-AC5 | Owner (run dispatched by Claude Code at the owner's request) | GitHub Actions macos-latest, Test build run 46834487834 | PASS | 2026-12-02 |
+
+- US-080-AC5: https://github.com/mdalfianahmad/askfeedback/actions/runs/46834487834 — the macOS job's `codesign -dv` step reported `Signature=adhoc`; the Windows job also passed.
