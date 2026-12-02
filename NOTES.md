@@ -374,3 +374,6 @@ Entry format:
 - Guard: `e2e/desktop/class.spec.ts` sweeps 1024–1920 px in 8 px steps with a long and a short name, both engines; checks the menu box is inside the window and Rename/Archive/Delete are each the topmost element at their centre. Red at 1096 before the fix.
 - Checked by eye in Chromium at 1096 px (screenshot). Not checked in the real Mac app: owner, on the next Test build.
 - Also fixed in this PR: US-032-AC2 (Tab order) failed about 1 run in 6 (11/60 locally on chromium; red on CI for #19 and #22). Cause, found by logging focus events: Show QR code, Open spreadsheet and More are disabled until the item loads, which can land after the feed; Tab then skipped them and fell off the page to `body`. `openSeededClass` now waits for More to be enabled. After: 60/60 chromium, 30/30 WebKit, desktop e2e 116/116. App behaviour unchanged.
+
+## Ops · Google reconnect after cutover · 2026-12-02
+- Owner's first Test build showed "Google access has stopped working". `google_state.last_error` was `Google 401 unauthorized_client`: the refresh token was minted for a different OAuth client than `GOOGLE_CLIENT_ID` (Playground test still passed). Owner redid part F; the banner cleared. Relay code unchanged (token exchange checked). SETUP.md part F now has the D1 query and the meaning of each error code.
