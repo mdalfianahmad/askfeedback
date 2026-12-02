@@ -8,14 +8,14 @@
   "vars": {
     "ENVIRONMENT": "production",
     "GOOGLE_DRIVER": "real",
-    "PUBLIC_BASE_URL": "https://askfeedback.example.workers.dev",
+    "PUBLIC_BASE_URL": "https://askfeedback.revamp-askfeedback.workers.dev",
     "DRIVE_FOLDER_NAME": "Ask & Feedback"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "askfeedback",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "29ab4b40-6c72-4dfd-b42b-f468ba14109e",
       "migrations_dir": "migrations"
     }
   ],
