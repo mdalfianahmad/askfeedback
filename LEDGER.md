@@ -18,6 +18,7 @@ Before S0 (2026-12-01): 0/387 automated criteria covered; 0/22 manual checks rec
 | S9 | s09-event | (this PR) | 374/387 automated criteria covered, 13 uncovered; 0/22 manual checks recorded | US-042-AC2 PARTIAL (drag by mouse) (synthetic DOM events only; `dragDropEnabled` for Windows is the owner's); US-045/046 owner check on two laptops |
 | Fix | fix-e2e-relay-crash | (this PR) | 335/387 automated criteria covered, 52 uncovered; 0/22 manual checks recorded | none |
 | S10 | s10-release | (this PR) | 387/387 automated criteria covered; 0/22 manual checks recorded | US-080-AC4/AC5, US-081-AC2, US-082-AC7/AC8, US-083-AC2, US-084-AC4, US-093-AC5 manual (owner, volunteer); first Release run unverified (tauri-action `--config`, one draft) |
+| Fix | claude/bold-curie-9901hh | (this PR) | 387/387 automated criteria covered; 0/22 manual checks recorded | Test build re-run (owner); `relay-config.test.ts` still expects the placeholder D1 id after cutover (pre-existing, relay not touched) |
 
 ## Open items
 

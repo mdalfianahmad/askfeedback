@@ -43,6 +43,9 @@ jobs:
         env:
           # "-" asks Tauri for an ad-hoc signature (no Apple certificate).
           APPLE_SIGNING_IDENTITY: '-'
+          # createUpdaterArtifacts is on, so the bundler signs the updater bundle (as release.yml).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri:build --workspace @askfeedback/desktop -- --target universal-apple-darwin --bundles app,dmg
       - name: Check the ad-hoc signature (codesign -dv)
         run: |
@@ -81,6 +84,10 @@ jobs:
           key: test-build-windows-${{ hashFiles('Cargo.lock') }}
       - run: npm ci
       - name: Build installer
+        env:
+          # createUpdaterArtifacts is on, so the bundler signs the updater bundle (as release.yml).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri:build --workspace @askfeedback/desktop -- --bundles nsis
       - uses: actions/upload-artifact@v4
         with:
