@@ -1,6 +1,6 @@
 // Shared by the class-screen e2e specs: the class screen on the real local relay, with the live feed and the
 // spreadsheet link answered by the test (the seeded sittings are older than 12 h and have no sheet).
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 export interface FeedQuestion {
   id: string;
@@ -61,4 +61,7 @@ export async function openSeededClass(page: Page): Promise<void> {
   const card = page.getByTestId('item-card').filter({ hasText: 'Contracts 101, Tuesday evening' });
   await card.getByRole('button', { name: /^Open/ }).click();
   await page.getByRole('button', { name: /Show QR code/ }).waitFor();
+  // More stays disabled until the item itself has loaded, which can land after the feed. Until then Tab skips
+  // the disabled buttons (US-032-AC2 failed about 1 run in 6 on that race).
+  await expect(page.getByRole('button', { name: 'More' })).toBeEnabled();
 }

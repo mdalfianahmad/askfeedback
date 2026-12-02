@@ -1,7 +1,7 @@
 // Header of every item screen: "All classes and events", the title with inline rename, and the More menu
 // (Rename, Archive, Delete with their confirmations). S8 and S9 build their screens around it.
 import { ITEM_NAME_MAX, cleanItemName, textLength } from '@askfeedback/shared';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { useConnectivity } from '../banners/Connectivity.tsx';
@@ -44,6 +44,8 @@ export function ItemHeader({ item, title, onRenamed, above, actions, below }: It
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const [menuAlign, setMenuAlign] = useState<'right' | 'left'>('right');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -52,6 +54,16 @@ export function ItemHeader({ item, title, onRenamed, above, actions, below }: It
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [menuOpen]);
+  // The menu opens under More, right-aligned. When the header wraps and More lands near the left edge, a
+  // right-aligned menu would run off the window, so it is measured before paint and flipped to open rightwards.
+  useLayoutEffect(() => {
+    if (!menuOpen) {
+      setMenuAlign('right');
+      return;
+    }
+    const pop = popRef.current;
+    if (pop && menuAlign === 'right' && pop.getBoundingClientRect().left < 0) setMenuAlign('left');
+  }, [menuOpen, menuAlign]);
   useEffect(() => {
     if (renaming) inputRef.current?.select();
   }, [renaming]);
@@ -160,7 +172,7 @@ export function ItemHeader({ item, title, onRenamed, above, actions, below }: It
             More
           </button>
           {menuOpen ? (
-            <div role="menu" className="menu">
+            <div role="menu" ref={popRef} className={menuAlign === 'left' ? 'menu menu-left' : 'menu'}>
               <button
                 type="button"
                 role="menuitem"

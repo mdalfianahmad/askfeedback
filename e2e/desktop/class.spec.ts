@@ -129,3 +129,42 @@ test('US-030-AC1: hovering or focusing a bubble shows its Hide button; resting i
   await hide.focus();
   await expect(hide).toHaveCSS('opacity', '1');
 });
+
+// At some widths the actions sit beside the title and More wraps alone to the left edge (owner's Test build,
+// "Khuluquna"). Every width the window allows is swept, with a long and a short name.
+for (const name of ['Contracts 101, Tuesday evening', 'Khuluquna']) {
+  test(`US-032-AC1: with the name "${name}" the More menu opens fully inside the window at every width from 1024 to 1920`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await mockClassFeed(page, feedOf());
+    await page.route(/\/api\/items\/it_[A-Za-z0-9_]+$/, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const res = await route.fetch();
+      const body = (await res.json()) as Record<string, unknown>;
+      await route.fulfill({ response: res, json: { ...body, name, spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/e2e', spreadsheetState: 'ready' } });
+    });
+    await openSeededClass(page);
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+    const more = page.getByRole('button', { name: 'More' });
+    const menu = page.getByRole('menu');
+    for (let width = 1024; width <= 1920; width += 8) {
+      await page.setViewportSize({ width, height: 800 });
+      await more.click();
+      await expect(menu).toBeVisible();
+      const box = (await menu.boundingBox())!;
+      expect(box.x, `menu left at ${width}`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `menu right at ${width}`).toBeLessThanOrEqual(width);
+      for (const item of ['Rename', 'Archive', 'Delete']) {
+        // The item is the topmost element at its own centre: nothing covers it and it is not clipped.
+        const hit = await menu.getByRole('menuitem', { name: new RegExp(`^${item}`) }).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!top && el.contains(top);
+        });
+        expect(hit, `${item} reachable at ${width}`).toBe(true);
+      }
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    }
+  });
+}
